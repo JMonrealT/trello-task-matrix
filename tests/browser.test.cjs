@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const site = 'http://trello-matrix.test';
-const files = new Set(['index.html', 'matrix.html', 'matrix.css', 'locale.js', 'connector.js', 'model.js', 'matrix.js']);
+const files = new Set(['index.html', 'matrix.html', 'matrix.css', 'locale.js', 'connector.js', 'model.js', 'matrix.js', 'trello-auth.html', 'trello-auth.js']);
 const listId = n => String(n).padStart(24, '0');
 const publicKey = 'a'.repeat(32);
 const apiRequests = [];
@@ -23,7 +23,18 @@ const sdk = `
         getToken: async () => sessionStorage.getItem('mock-authorization'),
         authorize: async options => {
           if (options.scope !== 'read' || options.expiration !== '1day') throw new Error('Unexpected authorization');
-          sessionStorage.setItem('mock-authorization', 'mock-token');
+          if (options.returnUrl !== new URL('./trello-auth.html', location.href).href) throw new Error('Unexpected callback');
+          const popup = window.open(options.returnUrl + '#token=mock-token', 'mock-authorization');
+          await new Promise((resolve,reject) => {
+            function receive(event) {
+              if (event.source !== popup || event.origin !== location.origin) return;
+              window.removeEventListener('message', receive);
+              if (event.data !== 'mock-token') return reject(new Error('Missing callback token'));
+              sessionStorage.setItem('mock-authorization', event.data);
+              resolve();
+            }
+            window.addEventListener('message', receive);
+          });
         },
       }),
       get: async () => savedSettings,
@@ -146,7 +157,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=title-axis', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=auth-return', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     await live.getByLabel('Public application key').fill(publicKey);

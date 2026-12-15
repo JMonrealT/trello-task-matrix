@@ -214,8 +214,10 @@ function saveApiKey(event) {
 async function authorizeReading() {
   const button = $('trello-authorize');
   button.disabled = true;
+  notice('Confirma el permiso de solo lectura en la ventana de Trello.');
   try {
-    await restApi.authorize({scope: 'read', expiration: '1day'});
+    const returnUrl = new URL('./trello-auth.html', location.href).href;
+    await restApi.authorize({scope: 'read', expiration: '1day', returnUrl});
     await load();
   } catch {
     notice('No se completó la autorización de lectura.');
@@ -235,6 +237,7 @@ async function listCards(listId, token) {
   do {
     const response = await fetch(url, {
       method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
+      signal: AbortSignal.timeout(20000),
       headers: {Accept: 'application/json', Authorization: 'OAuth oauth_consumer_key="' + apiKey + '", oauth_token="' + token + '"'},
     });
     if (!response.ok) {

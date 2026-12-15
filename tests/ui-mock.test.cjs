@@ -35,7 +35,7 @@ const fetch=async (url,options)=>{
 };
 const context=vm.createContext({
  window:{MatrixModel:M,TrelloPowerUp:{iframe:()=>sdk}},document:doc,navigator:{language:'es'},
- location:{search:''},localStorage:{getItem:()=> 'a'.repeat(32)},fetch,URL,URLSearchParams,Intl,Date,Map,Set,console
+ location:{search:''},localStorage:{getItem:()=> 'a'.repeat(32)},fetch,AbortSignal,URL,URLSearchParams,Intl,Date,Map,Set,console
 });
 vm.runInContext(fs.readFileSync(require.resolve('../locale.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(require.resolve('../matrix.js'),'utf8'),context);

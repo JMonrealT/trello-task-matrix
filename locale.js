@@ -26,6 +26,8 @@ const MatrixLocale = (() => {
       'The public key could not be saved in this browser.',
     'No se completó la autorización de lectura.':
       'Read authorization was not completed.',
+    'Confirma el permiso de solo lectura en la ventana de Trello.':
+      'Confirm read-only access in the Trello window.',
     'Trello rechazó el acceso de lectura. Vuelve a autorizarlo.':
       'Trello rejected read access. Authorize it again.',
     'Todas las listas': 'All lists', 'Todas': 'All', 'Ninguna': 'None',
