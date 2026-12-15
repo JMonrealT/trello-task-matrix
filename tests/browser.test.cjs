@@ -45,8 +45,6 @@ const sdk = `
         localStorage.setItem(key, JSON.stringify(value));
         savedSettings = value;
       },
-      showCard: async id => { window.opened = id; },
-      closeModal: async () => { window.modalClosed = true; },
     }),
   };
   savedSettings = JSON.parse(localStorage.getItem('matrixSettings') ?? 'null');
@@ -66,12 +64,15 @@ async function serve(context, sdkBody) {
       apiRequests.push({path:url.pathname, method:route.request().method(), fields:url.searchParams.get('fields'),
         search:url.search, authorization:route.request().headers().authorization});
       const cards = {
-        [listId(1)]: {id:'C1',name:'Visible card',idList:listId(1),labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]},
-        [listId(3)]: {id:'C3',name:'Custom priority card',idList:listId(3),labels:[{name:'High impact'}]},
+        [listId(1)]: {id:'C1',shortLink:'Card0001',name:'Visible card',idList:listId(1),labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]},
+        [listId(3)]: {id:'C3',shortLink:'Card0003',name:'Custom priority card',idList:listId(3),labels:[{name:'High impact'}]},
       };
       const card = cards[filename.split('/')[2]];
       if (!card || url.pathname !== '/1/lists/' + card.idList + '/cards') return route.abort();
       return route.fulfill({ json:[card], headers:{'Access-Control-Allow-Origin':site} });
+    }
+    if (url.origin === 'https://trello.com' && url.pathname === '/c/Card0001') {
+      return route.fulfill({ contentType:'text/html', body:'<title>Editable Trello card</title><textarea aria-label="Description"></textarea>' });
     }
     return route.abort();
   });
@@ -114,13 +115,13 @@ async function serve(context, sdkBody) {
     await card.hover();
     await page.locator('#card-detail').waitFor();
     assert.equal(await page.locator('#detail-title').textContent(), await card.getAttribute('aria-label'));
-    assert.equal(await page.getByRole('button', {name:'Abrir en Trello'}).isVisible(), false);
+    assert.equal(await page.getByRole('link', {name:'Editar en Trello (pestaña nueva)'}).isVisible(), false);
     await page.getByRole('searchbox').hover();
     await page.locator('#card-detail').waitFor({state:'hidden'});
     await card.click();
     await page.getByRole('searchbox').hover();
-    assert.equal(await page.getByRole('button', {name:'Abrir en Trello'}).isVisible(), true);
-    await page.getByRole('button', {name:'Abrir en Trello'}).click();
+    assert.equal(await page.getByRole('link', {name:'Editar en Trello (pestaña nueva)'}).isVisible(), true);
+    await page.getByRole('link', {name:'Editar en Trello (pestaña nueva)'}).click();
     assert.match(await page.locator('#notice').textContent(), /Ejemplo/);
     await page.keyboard.press('Escape');
     await page.locator('#card-detail').waitFor({state:'hidden'});
@@ -167,7 +168,7 @@ async function serve(context, sdkBody) {
     await cluster.click();
     assert.equal(await mobile.locator('.detail-list button').count(), 73);
     await mobile.getByRole('button', {name:'Tarjeta ficticia 0',exact:true}).click();
-    assert.equal(await mobile.locator('#detail-title').textContent(), 'Tarjeta ficticia 0');
+    await mobile.getByRole('heading', {name:'Tarjeta ficticia 0',exact:true}).waitFor();
 
     if (process.env.MATRIX_SCREENSHOT) {
       await page.goto(site + '/matrix.html?demo=1');
@@ -186,7 +187,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=overview', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=card-tab', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
@@ -232,17 +233,27 @@ async function serve(context, sdkBody) {
     await live.getByText('Configuración guardada.', {exact: true}).waitFor();
     await live.getByText('Custom priority card', {exact:true}).waitFor({state:'detached'});
     await live.reload();
-    await live.getByRole('button', {name: /Visible card/}).waitFor();
+    await live.getByRole('link', {name: /Visible card/}).waitFor();
     assert.equal(await live.locator('html').getAttribute('lang'), 'es');
     assert.equal(await live.locator('.task').count(), 1);
-    await live.locator('.task').click();
-    assert.equal(await live.evaluate(() => window.opened), undefined);
-    await live.getByRole('button', {name:'Abrir en Trello'}).click();
-    await live.waitForFunction(() => window.opened === 'C1' && window.modalClosed === true);
+    const matrixUrl = live.url();
+    await live.getByRole('searchbox').fill('Visible');
+    await live.getByRole('button', {name:'Esfuerzo',exact:true}).click();
+    const [cardTab] = await Promise.all([
+      live.waitForEvent('popup', {timeout: 10000}),
+      live.getByRole('link', {name:'Visible card',exact:true}).click(),
+    ]);
+    await cardTab.waitForURL('https://trello.com/c/Card0001');
+    assert.equal(await cardTab.getByRole('textbox', {name:'Description'}).isEditable(), true);
+    assert.equal(live.url(), matrixUrl);
+    assert.equal(await live.getByRole('searchbox').inputValue(), 'Visible');
+    assert.equal(await live.getByRole('button', {name:'Esfuerzo',exact:true}).getAttribute('aria-pressed'),'true');
+    assert.equal(await live.locator('#detail-title').textContent(),'Visible card');
+    await cardTab.close();
     assert.deepEqual(apiRequests.slice(beforeExclusion).map(item=>item.path), [1,1].map(n=>'/1/lists/'+listId(n)+'/cards'));
     for (const request of apiRequests) {
       assert.equal(request.method, 'GET');
-      assert.equal(request.fields, 'id,name,idList,labels,due,dueComplete,closed,pos');
+      assert.equal(request.fields, 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos');
       assert.doesNotMatch(request.search, /mock-token|token=/);
       assert.match(request.authorization, /oauth_token="mock-token"/);
     }

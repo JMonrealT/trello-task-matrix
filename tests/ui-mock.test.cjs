@@ -28,7 +28,7 @@ const fetch=async (url,options)=>{
  const [,id]=url.pathname.match(/^[/]1[/]lists[/]([^/]+)[/]cards$/);
  requested.push(id);
  assert.equal(url.origin,'https://api.trello.com');
- assert.equal(url.searchParams.get('fields'),'id,name,idList,labels,due,dueComplete,closed,pos');
+ assert.equal(url.searchParams.get('fields'),'id,name,shortLink,idList,labels,due,dueComplete,closed,pos');
  assert.equal(options.method,'GET');
  assert.ok(listCards.has(id), 'A list outside the allowlist was requested');
  return {ok:true,json:async()=>[listCards.get(id)]};

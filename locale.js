@@ -47,7 +47,7 @@ const MatrixLocale = (() => {
     'Ejemplo: en Trello esta tarjeta se abriría directamente.': 'Example: in Trello this card would open directly.',
     'No se pudo abrir la tarjeta. Actualiza la matriz e inténtalo de nuevo.':
       'Could not open the card. Refresh the matrix and try again.',
-    'Abrir en Trello': 'Open in Trello', 'Cerrar detalle': 'Close details',
+    'Editar en Trello (pestaña nueva)': 'Edit in Trello (new tab)', 'Cerrar detalle': 'Close details',
     'Lista': 'List', 'Vencimiento': 'Due date', 'Prioridad': 'Priority',
     'Tarjetas de esta celda': 'Cards in this cell',
     'No se han podido leer las tarjetas. Abre la matriz desde el botón de Trello y pulsa Actualizar.':

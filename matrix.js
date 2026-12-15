@@ -7,7 +7,7 @@ const demo = query.get('demo') === '1';
 const settingsKey = 'matrixSettings';
 const apiKeyStorage = 'trello-task-matrix-public-api-key';
 const validKey = value => /^[a-f0-9]{32}$/i.test(value ?? '');
-const cardFields = 'id,name,idList,labels,due,dueComplete,closed,pos';
+const cardFields = 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos';
 const cardPageSize = 1000;
 const categories = [...M.priorities, ...M.efforts];
 const initialLanguage = MatrixLocale.language(query.get('lang') || navigator.language);
@@ -291,14 +291,38 @@ function hideTemporaryDetail() {
   if (detail && !detail.pinned) hideTimer = setTimeout(() => closeDetail(), 160);
 }
 
+function cardUrl(card) {
+  const key = card?.shortLink;
+  if (!demo && typeof key === 'string' && /^[a-z0-9]{8}$/i.test(key)) {
+    return 'https://trello.com/c/' + key;
+  }
+  return '';
+}
+
+function cardControl(card, className, label) {
+  const url = cardUrl(card);
+  const control = node(url ? 'a' : 'button', className, label);
+  if (url) {
+    control.href = url;
+    control.target = '_blank';
+    control.rel = 'noopener noreferrer';
+  } else {
+    control.type = 'button';
+  }
+  return control;
+}
+
 function showDetail(anchor, card, formatDate, pinned, group = null) {
   clearTimeout(hideTimer);
   if (detail?.pinned && !pinned) return;
   closeDetail();
-  detail = {anchor, card, pinned};
+  detail = {anchor, pinned};
   anchor.setAttribute('aria-expanded', String(pinned));
   $('detail-close').hidden = !pinned;
-  $('detail-open').hidden = !pinned || !card;
+  const editor = $('detail-open');
+  const editUrl = cardUrl(card);
+  editor.hidden = !pinned || !card || (!demo && !editUrl);
+  editor.href = editUrl || '#card-detail';
 
   const body = $('detail-body');
   if (card) {
@@ -317,13 +341,13 @@ function showDetail(anchor, card, formatDate, pinned, group = null) {
     const list = node('ul', 'detail-list');
     for (const item of group) {
       const row = node('li');
-      const button = node('button', '', item.name);
-      button.type = 'button';
-      button.addEventListener('click', () => {
-        showDetail(anchor, item, formatDate, true);
-        $('detail-open').focus({preventScroll: true});
+      const link = cardControl(item, 'detail-choice', item.name);
+      link.addEventListener('click', () => {
+        setTimeout(() => {
+          if (detail?.anchor === anchor) showDetail(anchor, item, formatDate, true);
+        }, 0);
       });
-      row.append(button);
+      row.append(link);
       list.append(row);
     }
     body.replaceChildren(list);
@@ -332,28 +356,8 @@ function showDetail(anchor, card, formatDate, pinned, group = null) {
   positionDetail();
 }
 
-async function openSelectedCard() {
-  const card = detail?.card;
-  if (!card) return;
-  if (demo) {
-    notice('Ejemplo: en Trello esta tarjeta se abriría directamente.');
-    return;
-  }
-  const action = $('detail-open');
-  action.disabled = true;
-  try {
-    await t.showCard(card.id);
-    await t.closeModal();
-  } catch {
-    notice('No se pudo abrir la tarjeta. Actualiza la matriz e inténtalo de nuevo.');
-  } finally {
-    action.disabled = false;
-  }
-}
-
 function cardButton(card, formatDate) {
-  const button = node('button', 'task');
-  button.type = 'button';
+  const button = cardControl(card, 'task');
   button.setAttribute('aria-label', card.name);
   button.setAttribute('aria-controls', 'card-detail');
   button.setAttribute('aria-expanded', 'false');
@@ -617,7 +621,12 @@ function closeFilterOutside(event) {
 }
 document.addEventListener('click', closeFilterOutside);
 document.addEventListener('focusin', closeFilterOutside);
-$('detail-open').addEventListener('click', openSelectedCard);
+$('detail-open').addEventListener('click', event => {
+  if (demo) {
+    event.preventDefault();
+    notice('Ejemplo: en Trello esta tarjeta se abriría directamente.');
+  }
+});
 $('detail-close').addEventListener('click', () => closeDetail(true));
 $('card-detail').addEventListener('pointerenter', () => clearTimeout(hideTimer));
 $('card-detail').addEventListener('pointerleave', hideTemporaryDetail);

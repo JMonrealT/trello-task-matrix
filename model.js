@@ -42,7 +42,7 @@
     const valid=new Map(activeLists(lists,hidden).map((l,i)=>[l.id,{...l,index:i}]));
     return cards.filter(c=>valid.has(c.idList)&&!c.closed&&!c.dueComplete)
       .map(c=>({
-        id:c.id, name:c.name,
+        id:c.id, name:c.name, shortLink:c.shortLink,
         listId:c.idList,list:valid.get(c.idList).name,listIndex:valid.get(c.idList).index,
         due:c.due||null,pos:c.pos||0,
         priority:oneLabel(c.labels,priorities,invalidPriority,labels),
