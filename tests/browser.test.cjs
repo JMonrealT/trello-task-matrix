@@ -157,11 +157,31 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=auth-return', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=compact-access', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
+    const access = live.locator('#trello-access');
+    const accessSummary = access.locator('summary');
+    await accessSummary.waitFor();
+    assert.equal(await live.getByLabel('Public application key').isVisible(), false);
+    await live.addStyleTag({content:'#matrix tbody tr {height: 300px}'});
+    const visibleTableHeight = () => live.locator('#table-wrap').evaluate(element=>element.clientHeight);
+    const collapsedHeight = await visibleTableHeight();
+    await accessSummary.press('Space');
+    await live.getByLabel('Public application key').waitFor();
+    assert.ok(await visibleTableHeight() < collapsedHeight);
+    await accessSummary.click();
+    assert.equal(await live.getByLabel('Public application key').isVisible(), false);
+    assert.equal(await visibleTableHeight(), collapsedHeight);
+    await accessSummary.click();
     await live.getByLabel('Public application key').fill(publicKey);
-    await live.getByRole('button', {name:'Save public key'}).click();
+    await Promise.all([
+      live.waitForEvent('load'),
+      live.getByRole('button', {name:'Save public key'}).click(),
+    ]);
+    await accessSummary.waitFor();
+    assert.equal(await live.getByRole('button', {name:'Authorize read-only access'}).isVisible(), false);
+    await accessSummary.click();
     await live.getByRole('button', {name:'Authorize read-only access'}).waitFor();
     assert.deepEqual(apiRequests, []);
     await live.getByRole('button', {name:'Authorize read-only access'}).click();

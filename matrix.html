@@ -2,7 +2,7 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css">
+<link rel="stylesheet" href="./matrix.css?v=compact-access">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
 <script src="./locale.js?v=auth-return" defer></script>
 <script src="./model.js?v=title-axis" defer></script><script src="./matrix.js?v=auth-return" defer></script>
@@ -30,17 +30,19 @@
   </div>
 </header>
 <main>
-  <section id="trello-access" class="settings" hidden aria-labelledby="trello-access-title">
-    <h2 id="trello-access-title" data-text>Acceso de lectura a Trello</h2>
+  <details id="trello-access" class="settings" hidden>
+    <summary data-text>Acceso de lectura a Trello</summary>
     <form id="trello-key-form" hidden>
       <label for="trello-api-key" data-text>Clave pública de la aplicación</label>
       <input id="trello-api-key" type="text" required pattern="[0-9a-fA-F]{32}" maxlength="32" autocomplete="off" spellcheck="false">
       <p data-text>Usa la clave de API del Power-Up. No introduzcas un token ni el secreto de la aplicación.</p>
       <button type="submit" data-text>Guardar clave pública</button>
     </form>
-    <button id="trello-authorize" type="button" hidden data-text>Autorizar solo lectura</button>
-    <button id="trello-replace-key" type="button" hidden data-text>Cambiar clave pública</button>
-  </section>
+    <div class="access-actions">
+      <button id="trello-authorize" type="button" hidden data-text>Autorizar solo lectura</button>
+      <button id="trello-replace-key" type="button" hidden data-text>Cambiar clave pública</button>
+    </div>
+  </details>
   <details id="settings" class="settings" hidden>
     <summary data-text>Configuración</summary>
     <form id="settings-form">
