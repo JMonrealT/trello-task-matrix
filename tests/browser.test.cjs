@@ -4,22 +4,28 @@ const path = require('node:path');
 
 const site = 'http://trello-matrix.test';
 const files = new Set(['index.html', 'matrix.html', 'matrix.css', 'locale.js', 'connector.js', 'model.js', 'matrix.js']);
+const listId = n => String(n).padStart(24, '0');
+const publicKey = 'a'.repeat(32);
+const apiRequests = [];
 const sdk = `
   let savedSettings;
   window.TrelloPowerUp = {
     initialize: capabilities => { window.capabilities = capabilities; },
     iframe: () => ({
-      lists: async () => [
-        {id:'1',name:'Planning'}, {id:'2',name:'Credentials'},
-        {id:'3',name:'Support'}, {id:'4',name:'Hecho'}, {id:'5',name:'Panel de control'},
-      ],
-      cards: async () => [
-        {id:'C1',name:'Visible card',idList:'1',labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]},
-        {id:'C2',name:'Hidden credentials',idList:'2',labels:[]},
-        {id:'C3',name:'Custom priority card',idList:'3',labels:[{name:'High impact'}]},
-        {id:'C4',name:'Hidden completed card',idList:'4',labels:[]},
-        {id:'C5',name:'Hidden control card',idList:'5',labels:[]},
-      ],
+      lists: async (...fields) => {
+        if (fields.join(',') !== 'id,name') throw new Error('List metadata must omit cards');
+        return [
+          {id:'${listId(1)}',name:'Planning'}, {id:'${listId(2)}',name:'CREDENCIALES'},
+          {id:'${listId(3)}',name:'Support'}, {id:'${listId(4)}',name:'HECHO'}, {id:'${listId(5)}',name:'PANEL DE CONTROL'},
+        ];
+      },
+      getRestApi: () => ({
+        getToken: async () => sessionStorage.getItem('mock-authorization'),
+        authorize: async options => {
+          if (options.scope !== 'read' || options.expiration !== '1day') throw new Error('Unexpected authorization');
+          sessionStorage.setItem('mock-authorization', 'mock-token');
+        },
+      }),
       get: async () => savedSettings,
       set: async (scope, visibility, key, value) => {
         if (scope !== 'board' || visibility !== 'private' || key !== 'matrixSettings') {
@@ -44,6 +50,17 @@ async function serve(context, sdkBody) {
     }
     if (url.origin === 'https://p.trellocdn.com' && sdkBody) {
       return route.fulfill({ contentType: 'application/javascript', body: sdkBody });
+    }
+    if (url.origin === 'https://api.trello.com') {
+      apiRequests.push({path:url.pathname, method:route.request().method(), fields:url.searchParams.get('fields'),
+        search:url.search, authorization:route.request().headers().authorization});
+      const cards = {
+        [listId(1)]: {id:'C1',name:'Visible card',idList:listId(1),labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]},
+        [listId(3)]: {id:'C3',name:'Custom priority card',idList:listId(3),labels:[{name:'High impact'}]},
+      };
+      const card = cards[filename.split('/')[2]];
+      if (!card || url.pathname !== '/1/lists/' + card.idList + '/cards') return route.abort();
+      return route.fulfill({ json:[card], headers:{'Access-Control-Allow-Origin':site} });
     }
     return route.abort();
   });
@@ -113,12 +130,18 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?access=list', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
+    await live.getByLabel('Public application key').fill(publicKey);
+    await live.getByRole('button', {name:'Save public key'}).click();
+    await live.getByRole('button', {name:'Authorize read-only access'}).waitFor();
+    assert.deepEqual(apiRequests, []);
+    await live.getByRole('button', {name:'Authorize read-only access'}).click();
     await live.locator('.task').first().waitFor();
     assert.equal(await live.locator('html').getAttribute('lang'), 'en');
     assert.equal(await live.locator('.task').count(), 2);
+    assert.deepEqual(apiRequests.map(item=>item.path), [1,3].map(n=>'/1/lists/'+listId(n)+'/cards'));
 
     await live.getByText('Settings', {exact: true}).click();
     await live.getByLabel('Important', {exact: true}).fill('High impact');
@@ -127,16 +150,26 @@ async function serve(context, sdkBody) {
     await live.locator('.row-label').filter({hasText: 'Check priority'}).waitFor({state: 'detached'});
     assert.match(await live.locator('tr').filter({hasText: 'Custom priority card'}).innerText(), /^Important/);
 
+    const beforeExclusion = apiRequests.length;
     await live.getByLabel('Additional lists to exclude, one per line').fill('Support');
     await live.getByLabel('Language', {exact: true}).selectOption('es');
     await live.getByRole('button', {name: 'Save', exact: true}).click();
     await live.getByText('Configuración guardada.', {exact: true}).waitFor();
+    await live.getByText('Custom priority card', {exact:true}).waitFor({state:'detached'});
     await live.reload();
     await live.getByRole('button', {name: /Visible card/}).waitFor();
     assert.equal(await live.locator('html').getAttribute('lang'), 'es');
     assert.equal(await live.locator('.task').count(), 1);
     await live.locator('.task').click();
     await live.waitForFunction(() => window.opened === 'C1' && window.modalClosed === true);
+    assert.deepEqual(apiRequests.slice(beforeExclusion).map(item=>item.path), [1,1].map(n=>'/1/lists/'+listId(n)+'/cards'));
+    for (const request of apiRequests) {
+      assert.equal(request.method, 'GET');
+      assert.equal(request.fields, 'id,name,idList,labels,due,dueComplete,closed,pos');
+      assert.doesNotMatch(request.search, /mock-token|token=/);
+      assert.match(request.authorization, /oauth_token="mock-token"/);
+    }
+    assert.ok(apiRequests.every(item=>[1,3].some(n=>item.path==='/1/lists/'+listId(n)+'/cards')));
     assert.deepEqual(errors, []);
     console.log('OK: Chrome, prueba local sin red, conector, ambos ejes, recuentos, filtros, búsqueda, idioma, configuración y navegación con SDK simulado.');
   } finally {

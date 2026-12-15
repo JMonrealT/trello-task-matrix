@@ -7,17 +7,36 @@ class Element {
  setAttribute(k,v){this.attributes[k]=v}
  contains(){return false}
 }
-const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','classification','labels-mode','coordinates-mode','coordinate-help','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range'].map(x=>[x,new Element('div')]));
+const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','classification','labels-mode','coordinates-mode','coordinate-help','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range','trello-access','trello-key-form','trello-authorize','trello-replace-key'].map(x=>[x,new Element('div')]));
 const doc={documentElement:{},getElementById:id=>elements[id],createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text}),addEventListener(){},querySelector(){return {open:false}},querySelectorAll(){return []}};
 let opened,modalClosed=false;
-const sdk={lists:async()=>[{id:'1',name:'DOCENCIA'},{id:'2',name:'ARTÍCULOS'},{id:'3',name:'CREDENCIALES'}],
- cards:async()=>[
-  {id:'A',name:'Corregir prácticas',idList:'1',labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]},
-  {id:'B',name:'Artículo',idList:'2',labels:[{name:'Importante'},{name:'Proyecto (2-6h)'}]},
-  {id:'C',name:'No mostrar',idList:'3',labels:[]}
- ],
- showCard:async id=>{opened=id},closeModal:async()=>{modalClosed=true}};
-const context=vm.createContext({window:{MatrixModel:M,TrelloPowerUp:{iframe:()=>sdk}},document:doc,navigator:{language:'es'},location:{search:''},URLSearchParams,Intl,Date,Map,Set,console});
+const listId = n => String(n).padStart(24, '0');
+const requested = [];
+const sdk={
+ lists:async(...fields)=>{
+  assert.deepEqual(fields,['id','name']);
+  return ['DOCENCIA','ARTÍCULOS','CREDENCIALES','HECHO','PANEL DE CONTROL'].map((name,index)=>({id:listId(index+1),name}));
+ },
+ getRestApi:()=>({getToken:async()=> 'mock-token'}),
+ showCard:async id=>{opened=id},closeModal:async()=>{modalClosed=true}
+};
+const listCards = new Map([
+ [listId(1),{id:'A',name:'Corregir prácticas',idList:listId(1),labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]}],
+ [listId(2),{id:'B',name:'Artículo',idList:listId(2),labels:[{name:'Importante'},{name:'Proyecto (2-6h)'}]}]
+]);
+const fetch=async (url,options)=>{
+ const [,id]=url.pathname.match(/^[/]1[/]lists[/]([^/]+)[/]cards$/);
+ requested.push(id);
+ assert.equal(url.origin,'https://api.trello.com');
+ assert.equal(url.searchParams.get('fields'),'id,name,idList,labels,due,dueComplete,closed,pos');
+ assert.equal(options.method,'GET');
+ assert.ok(listCards.has(id), 'A list outside the allowlist was requested');
+ return {ok:true,json:async()=>[listCards.get(id)]};
+};
+const context=vm.createContext({
+ window:{MatrixModel:M,TrelloPowerUp:{iframe:()=>sdk}},document:doc,navigator:{language:'es'},
+ location:{search:''},localStorage:{getItem:()=> 'a'.repeat(32)},fetch,URL,URLSearchParams,Intl,Date,Map,Set,console
+});
 vm.runInContext(fs.readFileSync(require.resolve('../locale.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(require.resolve('../matrix.js'),'utf8'),context);
 const allNodes=e=>[e,...(e.children||[]).flatMap(allNodes)],tasks=()=>allNodes(elements.matrix).filter(e=>e.className==='task');
@@ -25,6 +44,7 @@ const click=(id)=>elements[id].handlers.click();
 (async()=>{
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(tasks().length,2);
+ assert.deepEqual(requested,[listId(1),listId(2)]);
  const firstCellCount = allNodes(elements.matrix).filter(e=>e.className==='cell-count');
  assert.equal(firstCellCount.length,24);
  assert.equal(firstCellCount.filter(e=>e.textContent==='1 tarjeta').length,2);
@@ -38,5 +58,6 @@ const click=(id)=>elements[id].handlers.click();
  elements.search.value='';elements.search.handlers.input();assert.equal(tasks().length,1);
  await tasks()[0].handlers.click();assert.equal(opened,'B');assert.equal(modalClosed,true);
  await click('refresh');await new Promise(resolve=>setImmediate(resolve));assert.equal(tasks().length,1);
- console.log('OK: renderizado en DOM simulado, cambio de eje, filtro múltiple, búsqueda, actualización, exclusión y apertura de tarjeta');
+ assert.deepEqual(requested,[listId(1),listId(2),listId(1),listId(2)]);
+ console.log('OK: solo listas permitidas solicitadas, renderizado en DOM simulado, cambio de eje, filtro múltiple, búsqueda, actualización, exclusión y apertura de tarjeta');
 })().catch(err=>{console.error(err);process.exit(1)});

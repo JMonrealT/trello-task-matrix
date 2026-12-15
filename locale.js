@@ -12,6 +12,20 @@ const MatrixLocale = (() => {
     'Filas anteriores': 'Previous rows', 'Filas siguientes': 'Next rows',
     'Columnas anteriores': 'Previous columns', 'Columnas siguientes': 'Next columns',
     'Filas': 'Rows', 'Columnas': 'Columns', 'de': 'of',
+    'Acceso de lectura a Trello': 'Read access to Trello',
+    'Clave pública de la aplicación': 'Public application key',
+    'Usa la clave de API del Power-Up. No introduzcas un token ni el secreto de la aplicación.':
+      'Use the Power-Up API key. Do not enter a token or the application secret.',
+    'Guardar clave pública': 'Save public key', 'Autorizar solo lectura': 'Authorize read-only access',
+    'Cambiar clave pública': 'Change public key',
+    'Configura el acceso de solo lectura para ver las tarjetas de las listas permitidas.':
+      'Set up read-only access to see cards from allowed lists.',
+    'No se pudo guardar la clave pública en este navegador.':
+      'The public key could not be saved in this browser.',
+    'No se completó la autorización de lectura.':
+      'Read authorization was not completed.',
+    'Trello rechazó el acceso de lectura. Vuelve a autorizarlo.':
+      'Trello rejected read access. Authorize it again.',
     'Todas las listas': 'All lists', 'Todas': 'All', 'Ninguna': 'None',
     'Buscar tarjetas': 'Search cards', 'Buscar tarjeta': 'Search by title', 'Actualizar': 'Refresh',
     'Cargando…': 'Loading…', 'Sin datos': 'No data', 'PRIORIDAD': 'PRIORITY',

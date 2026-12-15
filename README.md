@@ -24,9 +24,10 @@ La matriz muestra las coordenadas que aparecen en las tarjetas filtradas. Si hay
 ## Instalación privada
 
 1. Activa GitHub Pages desde la rama principal y la carpeta raíz. Comprueba que `index.html` se sirve por HTTPS.
-2. Crea un Power-Up en el [portal de administración de Trello](https://trello.com/apps/admin) y elige el espacio de trabajo donde se instalará. Usa la URL completa de `index.html` como **Iframe Connector URL**.
+2. Crea un Power-Up en el [portal de administración de Trello](https://trello.com/apps/admin) y elige el espacio de trabajo donde se instalará. Usa la URL completa de `index.html?access=list` como **Iframe Connector URL**. En **Trello Auth**, genera la clave pública de API y añade el origen HTTPS del conector a los orígenes permitidos.
 3. Activa la capacidad **board-buttons**. Añade el Power-Up desde el menú de Power-Ups del tablero.
-4. Abre **Matriz** desde el tablero. Cambia de eje, selecciona varias listas, busca una tarjeta por título y comprueba que puedes abrirla y que los recuentos cambian. El SDK de Trello devuelve las tarjetas visibles, por lo que un filtro de Trello también limita el resultado.
+4. Abre **Matriz** desde el tablero, guarda la clave pública de la aplicación y pulsa **Autorizar solo lectura**. El consentimiento se da en Trello. La demo pública funciona sin estos pasos.
+5. Cambia de eje, selecciona varias listas, busca una tarjeta por título y comprueba que puedes abrirla y que los recuentos cambian. La matriz aplica sus propios filtros a las tarjetas abiertas de las listas permitidas.
 
 ## Demo y pruebas
 
@@ -49,7 +50,9 @@ La prueba de navegador intercepta las solicitudes y sirve el código local con u
 
 ## Privacidad y publicación
 
-El Power-Up usa el SDK de Trello dentro del tablero. Los títulos, etiquetas, listas y fechas se procesan en memoria en el navegador. El SDK proporciona las tarjetas visibles y se descartan las de las listas excluidas antes de renderizar. No se solicitan descripciones, adjuntos ni listas de comprobación. El alojamiento estático sirve el código y los archivos visuales. Los ajustes que el usuario guarda se almacenan como datos privados del Power-Up en Trello. La aplicación no escribe en las tarjetas ni incorpora claves, tokens, telemetría o un servidor de datos.
+El SDK devuelve el nombre e identificador de las listas del tablero. El Power-Up aplica las exclusiones a esos metadatos y hace una petición GET a la API de Trello por cada lista permitida. Las peticiones solicitan solo los campos de tarjeta que necesita la matriz. Si la autorización falta o falla, se interrumpe la lectura. Los títulos, etiquetas y fechas se procesan en memoria en el navegador.
+
+La clave pública se guarda en el navegador. El SDK de Trello gestiona el token de lectura de un día como dato privado del Power-Up. El token se envía en la cabecera de autorización a la API de Trello. El permiso de Trello es de lectura y su alcance es más amplio que las consultas por lista de la aplicación. La aplicación no escribe en las tarjetas ni publica claves o tokens. Los demás ajustes que el usuario guarda se almacenan como datos privados del Power-Up en Trello.
 
 Para preparar la ficha oficial, utiliza las descripciones bilingües de abajo y un tablero de prueba con datos ficticios. El directorio requiere el ID del Power-Up, su URL de conector y la revisión de Atlassian. Consulta las [normas del directorio](https://developer.atlassian.com/cloud/trello/guides/power-ups/public-power-up-guidelines/) y el [proceso de envío](https://developer.atlassian.com/cloud/trello/guides/power-ups/submitting-your-power-up/).
 
