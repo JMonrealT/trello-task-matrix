@@ -47,13 +47,15 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .cell-stack{display:grid;grid-template-columns:repeat(var(--cards-per-line,1),minmax(0,1fr));gap:3px;align-items:start}
 .matrix[data-density="titles"] .cell-stack:has(> .task:only-child){grid-template-columns:minmax(0,180px)}
 .task,.task-cluster{min-width:0;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);text-align:left;white-space:nowrap;box-shadow:0 1px 3px #172b4d14;font-size:11px;font-weight:600}
-.task{display:flex;align-items:center;color:inherit;text-decoration:none;border-inline-start:3px solid var(--card-color,var(--accent))}
+.task{display:flex;align-items:center;gap:4px;color:inherit;text-decoration:none;border-inline-start:3px solid var(--card-color,var(--accent))}
+.task::before{content:"";box-sizing:border-box;flex:none;width:var(--marker-size,6px);height:var(--marker-size,6px);background:var(--card-color,var(--accent));border-radius:50%}
+.task[data-marker-unclassified]::before{background:transparent;border:1px solid var(--muted)}
+.size-legend{margin-inline-start:auto}
 .task:focus-visible,.detail-open:focus-visible,.detail-choice:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .task[data-priority="0"]{--card-color:var(--red)}.task[data-priority="1"]{--card-color:var(--orange)}.task[data-priority="2"]{--card-color:var(--yellow)}.task[data-priority="3"]{--card-color:var(--green)}
 .task:hover,.task[aria-expanded=true],.task-cluster:hover{border-color:var(--accent);background:var(--soft)}
 .task-name{display:block;text-overflow:ellipsis;overflow:hidden}
 .matrix[data-density="markers"] .task{height:17px;width:100%;max-width:22px;padding:0;display:grid;place-items:center;border:1px solid var(--border);border-radius:5px}
-.matrix[data-density="markers"] .task::before{content:"";width:6px;height:6px;background:var(--card-color,var(--accent));border-radius:50%}
 .matrix[data-density="markers"] .task-name{display:none}
 .task-cluster{height:19px;max-width:100%;padding:0 4px;text-align:center;color:var(--accent)}
 .card-detail{position:fixed;z-index:20;width:min(310px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}

@@ -5,6 +5,8 @@ const MatrixLocale = (() => {
     'Matriz de tareas': 'Task matrix', 'Matriz': 'Matrix',
     'Prioridad × urgencia': 'Priority × urgency', 'Prioridad × esfuerzo': 'Priority × effort',
     'Eje horizontal': 'Horizontal axis', 'Urgencia': 'Urgency', 'Esfuerzo': 'Effort',
+    'Punto mayor · más esfuerzo': 'Larger dot · more effort',
+    'Punto mayor · más urgencia': 'Larger dot · more urgent',
     'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código en título': 'Title code',
     'Coordenada X': 'X coordinate', 'Coordenadas del título': 'Title coordinates',
     'Y del título × urgencia': 'Title Y × urgency', 'Y del título × esfuerzo': 'Title Y × effort',

@@ -13,6 +13,10 @@ const categories = [...M.priorities, ...M.efforts];
 const initialLanguage = MatrixLocale.language(query.get('lang') || navigator.language);
 const staticText = [...document.querySelectorAll('[data-text]')].map(element => [element, element.textContent]);
 const shortEffort = ['<1 h', '1–2 h', '2–6 h', '>6 h', M.invalidEffort];
+const markerEncodings = {
+  urgency: {field: 'effort', categories: M.efforts, sizes: [5, 7, 10, 13], legend: 'Punto mayor · más esfuerzo'},
+  effort: {field: 'urgency', categories: M.urgency, sizes: [13, 11, 9, 7, 5, 4], legend: 'Punto mayor · más urgencia'},
+};
 
 let t, lists = [], cards = [], selection = new Set(), mode = 'urgency', loaded = false;
 let apiKey = '', restApi;
@@ -362,6 +366,13 @@ function cardButton(card, formatDate) {
   button.setAttribute('aria-controls', 'card-detail');
   button.setAttribute('aria-expanded', 'false');
   button.setAttribute('data-priority', String(M.priorities.indexOf(card.priority)));
+  const encoding = markerEncodings[mode];
+  if (encoding) {
+    const category = card[encoding.field];
+    const size = encoding.sizes[encoding.categories.indexOf(category)];
+    button.style.setProperty('--marker-size', (size ?? 4) + 'px');
+    if (!size || category === 'Sin fecha') button.setAttribute('data-marker-unclassified', '');
+  }
   button.append(node('span', 'task-name', M.compactTitle(card.name)));
   button.addEventListener('pointerenter', event => {
     if (event.pointerType === 'mouse') showDetail(button, card, formatDate, false);
@@ -447,6 +458,7 @@ function render() {
     stat.append(node('strong', '', String(total)), document.createTextNode(' ' + tr(label)));
     stats.append(stat);
   }
+  if (markerEncodings[mode]) stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
 
   const grid = numeric ? M.coordinateMatrix(items, mode) : M.matrix(items, mode);
   const rows = numeric ? pageOf(grid.rows, 'row') : grid.rows;

@@ -94,10 +94,19 @@ async function serve(context, sdkBody) {
 
     const counts = async selector => (await page.locator(selector).allTextContents())
       .reduce((sum, text) => sum + parseInt(text, 10), 0);
+    const markerSize = (target, name) => target.getByRole('button',{name})
+      .evaluate(card => parseFloat(getComputedStyle(card, '::before').width));
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
+    assert.ok(await markerSize(page, /Revisar informe/) > await markerSize(page, /Responder correo/));
+    assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más esfuerzo');
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
     assert.equal(await page.locator('.matrix-head .matrix-heading').count(), 5);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    assert.ok(await markerSize(page, /Revisar informe/) > await markerSize(page, /Preparar entrega técnica/));
+    assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Comparar presupuestos/));
+    assert.equal(await page.getByRole('button',{name:/Comparar presupuestos/}).getAttribute('data-marker-unclassified'),'');
+    assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más urgencia');
 
     await page.locator('#filter-summary').click();
     await page.getByRole('button', {name: 'Ninguna'}).click();
@@ -130,6 +139,7 @@ async function serve(context, sdkBody) {
     await page.getByRole('button', {name: 'Código en título'}).click();
     assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.task').count(), 10);
+    assert.equal(await markerSize(page, /Preparar entrega técnica/), await markerSize(page, /Comparar presupuestos/));
     assert.equal(await page.locator('.matrix-cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     assert.match(await page.locator('.row-label').first().innerText(), /^9/);
@@ -159,6 +169,8 @@ async function serve(context, sdkBody) {
     await mobile.locator('.task').first().waitFor();
     assert.equal(await mobile.locator('#matrix-wrap').evaluate(element=>element.scrollWidth), await mobile.locator('#matrix-wrap').evaluate(element=>element.clientWidth));
     assert.equal(await mobile.locator('.task:visible').count(), 10);
+    assert.equal(await mobile.locator('#matrix').getAttribute('data-density'),'markers');
+    assert.ok(await markerSize(mobile, /Preparar entrega técnica/) > await markerSize(mobile, /Responder correo/));
     await mobile.evaluate(() => {
       const sample = cards[0];
       cards = cards.concat(Array.from({length:72}, (_, i) => ({...sample,id:'extra'+i,name:'Tarjeta ficticia '+i})));
@@ -187,7 +199,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=card-tab', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=point-size', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
