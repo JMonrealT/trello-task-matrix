@@ -104,14 +104,30 @@ async function serve(context, sdkBody) {
     await page.locator('#filter-summary').click();
     await page.getByRole('button', {name: 'Todas', exact: true}).click();
     await page.getByRole('button', {name: 'Código en título'}).click();
-    assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).isVisible(), false);
+    assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.task').count(), 10);
     assert.equal(await page.locator('.cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     assert.match(await page.locator('.row-label').first().innerText(), /^9/);
     assert.match(await page.locator('thead th').nth(1).innerText(), /^0/);
+    await page.getByRole('button', {name: 'Urgencia'}).click();
+    assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × urgencia');
+    assert.match(await page.locator('thead th').nth(1).innerText(), /^Vencidas/);
+    const reportRow = page.locator('tbody tr').filter({hasText: 'Revisar informe'});
+    assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
+    assert.match(await reportRow.locator('td').first().innerText(), /Revisar informe/);
+    for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    await page.getByRole('button', {name: 'Esfuerzo'}).click();
+    assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × esfuerzo');
+    assert.match(await page.locator('thead th').nth(1).innerText(), /^<1 h/);
+    assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
+    assert.match(await reportRow.locator('td').nth(2).innerText(), /Revisar informe/);
+    for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    await page.getByRole('button', {name: 'Coordenada X'}).click();
+    assert.equal(await page.locator('.cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).isVisible(), false);
 
     if (process.env.MATRIX_SCREENSHOT) {
       await page.goto(site + '/matrix.html?demo=1');
@@ -130,7 +146,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?access=list', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=title-axis', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     await live.getByLabel('Public application key').fill(publicKey);

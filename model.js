@@ -73,10 +73,15 @@
     const [bi,bf=''] = b.split('.');
     return Number(ai)-Number(bi) || (af > bf) - (af < bf);
   }
-  function coordinateMatrix(items) {
+  function categoryColumns(items,mode) {
+    if (mode!=='effort') return [...urgency];
+    return items.some(card=>card.effort===invalidEffort) ? [...efforts,invalidEffort] : [...efforts];
+  }
+  function coordinateMatrix(items, mode='coordinate') {
     const groups = new Map(), rowTotals = new Map(), columnTotals = new Map();
     for (const card of items) {
-      const {y=invalidCoordinates, x=invalidCoordinates} = card.coordinates ?? {};
+      const y = card.coordinates?.y ?? invalidCoordinates;
+      const x = mode==='coordinate' ? card.coordinates?.x ?? invalidCoordinates : card[mode];
       const key = y+'|'+x;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(card);
@@ -84,18 +89,17 @@
       columnTotals.set(x, (columnTotals.get(x) ?? 0)+1);
     }
     const rows = [...rowTotals.keys()].filter(value => value !== invalidCoordinates).sort((a,b) => compareDecimals(b,a));
-    const cols = [...columnTotals.keys()].filter(value => value !== invalidCoordinates).sort(compareDecimals);
-    if (rowTotals.has(invalidCoordinates)) {
-      rows.push(invalidCoordinates);
-      cols.push(invalidCoordinates);
-    }
+    const cols = mode==='coordinate'
+      ? [...columnTotals.keys()].filter(value => value !== invalidCoordinates).sort(compareDecimals)
+      : categoryColumns(items,mode);
+    if (rowTotals.has(invalidCoordinates)) rows.push(invalidCoordinates);
+    if (mode==='coordinate' && columnTotals.has(invalidCoordinates)) cols.push(invalidCoordinates);
     for (const cell of groups.values()) cell.sort(sortTasks);
     return {rows,cols,groups,rowTotals,columnTotals};
   }
   function matrix(items,mode){
-    const rows=[...priorities],cols=mode==='effort'?[...efforts]:[...urgency];
+    const rows=[...priorities],cols=categoryColumns(items,mode);
     if(items.some(c=>c.priority===invalidPriority)) rows.push(invalidPriority);
-    if(mode==='effort'&&items.some(c=>c.effort===invalidEffort)) cols.push(invalidEffort);
     const groups=new Map();
     for(const row of rows) for(const col of cols) groups.set(row+'|'+col,[]);
     for(const c of items) groups.get(c.priority+'|'+(mode==='effort'?c.effort:c.urgency))?.push(c);

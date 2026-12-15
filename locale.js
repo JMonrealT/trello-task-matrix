@@ -6,7 +6,9 @@ const MatrixLocale = (() => {
     'Prioridad × urgencia': 'Priority × urgency', 'Prioridad × esfuerzo': 'Priority × effort',
     'Eje horizontal': 'Horizontal axis', 'Urgencia': 'Urgency', 'Esfuerzo': 'Effort',
     'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código en título': 'Title code',
-    'Coordenadas del título': 'Title coordinates', 'Sin código válido': 'No valid code',
+    'Coordenada X': 'X coordinate', 'Coordenadas del título': 'Title coordinates',
+    'Y del título × urgencia': 'Title Y × urgency', 'Y del título × esfuerzo': 'Title Y × effort',
+    'Sin código válido': 'No valid code',
     'Usa (Y,X) al principio del título. Y va de 0 a 9 y X de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe':
       'Start the title with (Y,X). Y ranges from 0 to 9 and X from 0 to 999. Use a decimal point. Example: (8.5,120.25) Prepare report',
     'Filas anteriores': 'Previous rows', 'Filas siguientes': 'Next rows',

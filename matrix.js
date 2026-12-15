@@ -18,6 +18,7 @@ let t, lists = [], cards = [], selection = new Set(), mode = 'urgency', loaded =
 let apiKey = '', restApi;
 let settings = { lang: initialLanguage, labels: {}, hidden: [] };
 let numeric = false;
+let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
 
@@ -148,6 +149,10 @@ function selectAll(value) {
 
 function setMode(value) {
   mode = value;
+  if (numeric) titleAxis = mode;
+  else labelAxis = mode;
+  pages.column = 0;
+  $('coordinate-x').setAttribute('aria-pressed', String(mode === 'coordinate'));
   $('effort').setAttribute('aria-pressed', String(mode === 'effort'));
   $('urgency').setAttribute('aria-pressed', String(mode === 'urgency'));
   render();
@@ -157,10 +162,10 @@ function setClassification(useCoordinates) {
   numeric = useCoordinates;
   $('labels-mode').setAttribute('aria-pressed', String(!numeric));
   $('coordinates-mode').setAttribute('aria-pressed', String(numeric));
-  $('axis').hidden = numeric;
+  $('coordinate-x').hidden = !numeric;
   $('coordinate-help').hidden = !numeric;
   pages.row = pages.column = 0;
-  render();
+  setMode(numeric ? titleAxis : labelAxis);
 }
 
 function pageOf(values, axis) {
@@ -260,7 +265,7 @@ function cardButton(card, formatDate) {
     : tr('Sin fecha');
   const effort = card.effort === M.invalidEffort ? tr(card.effort) : shortEffort[M.efforts.indexOf(card.effort)];
   button.append(node('span', 'meta' + (card.urgency === 'Vencidas' ? ' overdue' : ''),
-    numeric || mode === 'effort' ? deadline : effort + ' · ' + deadline));
+    mode === 'urgency' ? effort + ' · ' + deadline : deadline));
   button.addEventListener('click', async () => {
     if (demo) {
       notice('Ejemplo: en Trello esta tarjeta se abriría directamente.');
@@ -285,7 +290,12 @@ function render() {
   $('filter-summary').textContent = selection.size === 1 && lists.length > 1
     ? lists.find(list => selection.has(list.id)).name
     : summary;
-  $('subtitle').textContent = tr(numeric ? 'Coordenadas del título' : mode === 'effort' ? 'Prioridad × esfuerzo' : 'Prioridad × urgencia');
+  const subtitle = {
+    coordinate: 'Coordenadas del título',
+    effort: numeric ? 'Y del título × esfuerzo' : 'Prioridad × esfuerzo',
+    urgency: numeric ? 'Y del título × urgencia' : 'Prioridad × urgencia',
+  };
+  $('subtitle').textContent = tr(subtitle[mode]);
 
   const search = M.norm($('search').value);
   const items = M.tasks(cards, lists, new Date(), settings)
@@ -312,7 +322,7 @@ function render() {
     stats.append(stat);
   }
 
-  const grid = numeric ? M.coordinateMatrix(items) : M.matrix(items, mode);
+  const grid = numeric ? M.coordinateMatrix(items, mode) : M.matrix(items, mode);
   const rows = numeric ? pageOf(grid.rows, 'row') : grid.rows;
   const cols = numeric ? pageOf(grid.cols, 'column') : grid.cols;
   $('coordinate-pages').hidden = !numeric || (grid.rows.length <= pageSize.row && grid.cols.length <= pageSize.column);
@@ -329,9 +339,9 @@ function render() {
   corner.scope = 'col';
   header.append(corner);
   cols.forEach((col, i) => {
-    const th = node('th', '', tr(!numeric && mode === 'effort' ? shortEffort[i] : col));
+    const th = node('th', '', tr(mode === 'effort' ? shortEffort[i] : col));
     th.scope = 'col';
-    const total = numeric ? grid.columnTotals.get(col) : rows.reduce((sum, row) => sum + group(row, col).length, 0);
+    const total = numeric ? grid.columnTotals.get(col) ?? 0 : rows.reduce((sum, row) => sum + group(row, col).length, 0);
     th.append(node('span', 'column-count', count(total, 'tarjeta', 'tarjetas')));
     header.append(th);
   });
@@ -436,6 +446,7 @@ async function load() {
 
 $('urgency').addEventListener('click', () => setMode('urgency'));
 $('effort').addEventListener('click', () => setMode('effort'));
+$('coordinate-x').addEventListener('click', () => setMode('coordinate'));
 $('labels-mode').addEventListener('click', () => setClassification(false));
 $('coordinates-mode').addEventListener('click', () => setClassification(true));
 for (const axis of ['row', 'column']) {

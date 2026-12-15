@@ -19,6 +19,8 @@ La prioridad ocupa el eje vertical. Puedes alternar el eje horizontal entre urge
 
 Escribe un código \`(Y,X)\` al principio del título de la tarjeta, por ejemplo \`(8.5,120.25) Preparar informe\`. **Y** va de **0 a 9** y se ordena de mayor a menor, de arriba abajo. **X** va de **0 a 999** y se ordena de menor a mayor, de izquierda a derecha. Usa coma para separar las coordenadas y punto para los decimales. Se conserva la precisión decimal y los ceros finales no cambian la posición, así que \`8.5\` y \`8.50\` ocupan la misma fila. Las tarjetas sin prefijo o con coordenadas fuera de rango aparecen en **Sin código válido**.
 
+Elige **Coordenada X**, **Urgencia** o **Esfuerzo** en el selector horizontal. Por ejemplo, `(8.5,120.25) Preparar informe` siempre queda en la fila **8.5**. Aparece en la columna **120.25** si eliges Coordenada X, en la categoría de su vencimiento si eliges Urgencia o en la categoría de su etiqueta de esfuerzo si eliges Esfuerzo. El código completo sigue siendo necesario para asignar la fila. Si no es válido, Urgencia y Esfuerzo todavía muestran la tarjeta en la columna que le corresponde, dentro de la fila **Sin código válido**.
+
 La matriz muestra las coordenadas que aparecen en las tarjetas filtradas. Si hay muchas, puedes recorrer las filas y columnas por separado. Sus recuentos abarcan todas las tarjetas filtradas, incluidas las que quedan fuera de la página visible.
 
 ## Instalación privada

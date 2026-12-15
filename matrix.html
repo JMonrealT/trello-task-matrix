@@ -4,8 +4,8 @@
 <title>Matriz de tareas</title>
 <link rel="stylesheet" href="./matrix.css">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js" defer></script>
-<script src="./model.js" defer></script><script src="./matrix.js?v=list-access" defer></script>
+<script src="./locale.js?v=title-axis" defer></script>
+<script src="./model.js?v=title-axis" defer></script><script src="./matrix.js?v=title-axis" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
@@ -15,6 +15,7 @@
       <button id="coordinates-mode" aria-pressed="false" type="button" data-text>Código en título</button>
     </div>
     <div id="axis" class="segmented" role="group" aria-label="Eje horizontal">
+      <button id="coordinate-x" aria-pressed="false" type="button" hidden data-text>Coordenada X</button>
       <button id="urgency" aria-pressed="true" type="button" data-text>Urgencia</button>
       <button id="effort" aria-pressed="false" type="button" data-text>Esfuerzo</button>
     </div>

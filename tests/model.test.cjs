@@ -50,4 +50,18 @@ assert.deepEqual(grid.cols, ['3','120.25',M.invalidCoordinates]);
 assert.equal(grid.groups.get('8.5|120.25').length,2);
 assert.equal(grid.rowTotals.get('8.5'),2);
 assert.equal(grid.columnTotals.get('120.25'),2);
+const classified = [
+ {name:'(8.5,120.25) A',urgency:'Vencidas',effort:M.efforts[0]},
+ {name:'(8.5,120.25) B',urgency:'Hoy',effort:M.efforts[1]},
+ {name:'Sin prefijo',urgency:'Sin fecha',effort:M.invalidEffort},
+].map(card=>({...card,coordinates:M.coordinates(card.name)}));
+const byUrgency = M.coordinateMatrix(classified,'urgency');
+assert.deepEqual(byUrgency.rows,['8.5',M.invalidCoordinates]);
+assert.deepEqual(byUrgency.cols,M.urgency);
+assert.equal(byUrgency.groups.get('8.5|Vencidas').length,1);
+assert.equal(byUrgency.groups.get(M.invalidCoordinates+'|Sin fecha').length,1);
+const byEffort = M.coordinateMatrix(classified,'effort');
+assert.deepEqual(byEffort.cols,[...M.efforts,M.invalidEffort]);
+assert.equal(byEffort.groups.get('8.5|'+M.efforts[1]).length,1);
+assert.equal(byEffort.rowTotals.get('8.5'),2);
 console.log('OK: fechas, exclusiones, etiquetas y coordenadas decimales exactas');
