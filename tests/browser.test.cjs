@@ -89,13 +89,13 @@ async function serve(context, sdkBody) {
     await page.goto(site + '/matrix.html?demo=1');
     await page.locator('.task').first().waitFor();
     assert.equal(await page.locator('.task').count(), 10);
-    assert.equal(await page.locator('thead th').count(), 7);
+    assert.equal(await page.locator('.matrix-head .matrix-heading').count(), 7);
 
     const counts = async selector => (await page.locator(selector).allTextContents())
       .reduce((sum, text) => sum + parseInt(text, 10), 0);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
-    assert.equal(await page.locator('thead th').count(), 5);
+    assert.equal(await page.locator('.matrix-head .matrix-heading').count(), 5);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
 
     await page.locator('#filter-summary').click();
@@ -110,35 +110,64 @@ async function serve(context, sdkBody) {
     await page.getByRole('searchbox').fill('sin coincidencia');
     assert.equal(await page.locator('.task').count(), 0);
     await page.getByRole('searchbox').fill('');
-    await page.locator('.task').first().click();
+    const card = page.locator('.task').first();
+    await card.hover();
+    await page.locator('#card-detail').waitFor();
+    assert.equal(await page.locator('#detail-title').textContent(), await card.getAttribute('aria-label'));
+    assert.equal(await page.getByRole('button', {name:'Abrir en Trello'}).isVisible(), false);
+    await page.getByRole('searchbox').hover();
+    await page.locator('#card-detail').waitFor({state:'hidden'});
+    await card.click();
+    await page.getByRole('searchbox').hover();
+    assert.equal(await page.getByRole('button', {name:'Abrir en Trello'}).isVisible(), true);
+    await page.getByRole('button', {name:'Abrir en Trello'}).click();
     assert.match(await page.locator('#notice').textContent(), /Ejemplo/);
+    await page.keyboard.press('Escape');
+    await page.locator('#card-detail').waitFor({state:'hidden'});
     await page.locator('#filter-summary').click();
     await page.getByRole('button', {name: 'Todas', exact: true}).click();
     await page.getByRole('button', {name: 'Código en título'}).click();
     assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.task').count(), 10);
-    assert.equal(await page.locator('.cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
+    assert.equal(await page.locator('.matrix-cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     assert.match(await page.locator('.row-label').first().innerText(), /^9/);
-    assert.match(await page.locator('thead th').nth(1).innerText(), /^0/);
+    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^0/);
     await page.getByRole('button', {name: 'Urgencia'}).click();
     assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × urgencia');
-    assert.match(await page.locator('thead th').nth(1).innerText(), /^Vencidas/);
-    const reportRow = page.locator('tbody tr').filter({hasText: 'Revisar informe'});
+    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^Vencidas/);
+    const reportRow = page.locator('.matrix-row').filter({hasText: 'Revisar informe'});
     assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
-    assert.match(await reportRow.locator('td').first().innerText(), /Revisar informe/);
+    assert.match(await reportRow.locator('.matrix-cell').first().innerText(), /Revisar informe/);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
     assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × esfuerzo');
-    assert.match(await page.locator('thead th').nth(1).innerText(), /^<1 h/);
+    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^<1 h/);
     assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
-    assert.match(await reportRow.locator('td').nth(2).innerText(), /Revisar informe/);
+    assert.match(await reportRow.locator('.matrix-cell').nth(2).innerText(), /Revisar informe/);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     await page.getByRole('button', {name: 'Coordenada X'}).click();
-    assert.equal(await page.locator('.cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
+    assert.equal(await page.locator('.matrix-cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).isVisible(), false);
+
+    const mobile = await demo.newPage();
+    await mobile.setViewportSize({width:390,height:650});
+    await mobile.goto(site + '/matrix.html?demo=1');
+    await mobile.locator('.task').first().waitFor();
+    assert.equal(await mobile.locator('#matrix-wrap').evaluate(element=>element.scrollWidth), await mobile.locator('#matrix-wrap').evaluate(element=>element.clientWidth));
+    assert.equal(await mobile.locator('.task:visible').count(), 10);
+    await mobile.evaluate(() => {
+      const sample = cards[0];
+      cards = cards.concat(Array.from({length:72}, (_, i) => ({...sample,id:'extra'+i,name:'Tarjeta ficticia '+i})));
+      render();
+    });
+    const cluster = mobile.getByRole('button', {name:/73 tarjetas.*PRIORITARIO/});
+    await cluster.click();
+    assert.equal(await mobile.locator('.detail-list button').count(), 73);
+    await mobile.getByRole('button', {name:'Tarjeta ficticia 0',exact:true}).click();
+    assert.equal(await mobile.locator('#detail-title').textContent(), 'Tarjeta ficticia 0');
 
     if (process.env.MATRIX_SCREENSHOT) {
       await page.goto(site + '/matrix.html?demo=1');
@@ -157,15 +186,14 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=compact-access', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=overview', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
     const accessSummary = access.locator('summary');
     await accessSummary.waitFor();
     assert.equal(await live.getByLabel('Public application key').isVisible(), false);
-    await live.addStyleTag({content:'#matrix tbody tr {height: 300px}'});
-    const visibleTableHeight = () => live.locator('#table-wrap').evaluate(element=>element.clientHeight);
+    const visibleTableHeight = () => live.locator('#matrix-wrap').evaluate(element=>element.clientHeight);
     const collapsedHeight = await visibleTableHeight();
     await accessSummary.press('Space');
     await live.getByLabel('Public application key').waitFor();
@@ -195,7 +223,7 @@ async function serve(context, sdkBody) {
     await live.getByRole('button', {name: 'Save', exact: true}).click();
     await live.getByText('Settings saved.', {exact: true}).waitFor();
     await live.locator('.row-label').filter({hasText: 'Check priority'}).waitFor({state: 'detached'});
-    assert.match(await live.locator('tr').filter({hasText: 'Custom priority card'}).innerText(), /^Important/);
+    assert.match(await live.locator('.matrix-row').filter({hasText: 'Custom priority card'}).innerText(), /^Important/);
 
     const beforeExclusion = apiRequests.length;
     await live.getByLabel('Additional lists to exclude, one per line').fill('Support');
@@ -208,6 +236,8 @@ async function serve(context, sdkBody) {
     assert.equal(await live.locator('html').getAttribute('lang'), 'es');
     assert.equal(await live.locator('.task').count(), 1);
     await live.locator('.task').click();
+    assert.equal(await live.evaluate(() => window.opened), undefined);
+    await live.getByRole('button', {name:'Abrir en Trello'}).click();
     await live.waitForFunction(() => window.opened === 'C1' && window.modalClosed === true);
     assert.deepEqual(apiRequests.slice(beforeExclusion).map(item=>item.path), [1,1].map(n=>'/1/lists/'+listId(n)+'/cards'));
     for (const request of apiRequests) {

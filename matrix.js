@@ -21,6 +21,7 @@ let numeric = false;
 let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
+let lanes = [], detail, hideTimer;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);
@@ -53,6 +54,7 @@ function localize() {
   $('classification').setAttribute('aria-label', tr('Modo de clasificación'));
   $('search').placeholder = tr('Buscar tarjeta');
   $('matrix').setAttribute('aria-label', tr('Matriz de tareas'));
+  $('detail-close').setAttribute('aria-label', tr('Cerrar detalle'));
   if (!loaded) $('stats').textContent = tr('Cargando…');
 }
 
@@ -184,7 +186,7 @@ function pageOf(values, axis) {
 function changePage(axis, step) {
   pages[axis] += step;
   render();
-  $('table-wrap').scrollTo(0, 0);
+  $('matrix-wrap').scrollTo(0, 0);
 }
 
 function notice(message) {
@@ -259,32 +261,149 @@ async function listCards(listId, token) {
   return result;
 }
 
+function positionDetail() {
+  if (!detail) return;
+  const panel = $('card-detail');
+  const box = detail.anchor.getBoundingClientRect();
+  const gap = 8;
+  const left = box.right + gap + panel.offsetWidth <= window.innerWidth
+    ? box.right + gap
+    : box.left - panel.offsetWidth - gap;
+  panel.style.left = Math.max(gap, Math.min(left, window.innerWidth - panel.offsetWidth - gap)) + 'px';
+  panel.style.top = Math.max(gap, Math.min(box.top, window.innerHeight - panel.offsetHeight - gap)) + 'px';
+}
+
+function closeDetail(restoreFocus = false) {
+  clearTimeout(hideTimer);
+  const old = detail;
+  if (!old) return;
+  detail = undefined;
+  old.anchor.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && old.anchor.isConnected) old.anchor.focus({preventScroll: true});
+  // Restoring focus may have triggered a temporary preview.
+  if (detail) detail.anchor.setAttribute('aria-expanded', 'false');
+  detail = undefined;
+  $('card-detail').hidden = true;
+}
+
+function hideTemporaryDetail() {
+  clearTimeout(hideTimer);
+  if (detail && !detail.pinned) hideTimer = setTimeout(() => closeDetail(), 160);
+}
+
+function showDetail(anchor, card, formatDate, pinned, group = null) {
+  clearTimeout(hideTimer);
+  if (detail?.pinned && !pinned) return;
+  closeDetail();
+  detail = {anchor, card, pinned};
+  anchor.setAttribute('aria-expanded', String(pinned));
+  $('detail-close').hidden = !pinned;
+  $('detail-open').hidden = !pinned || !card;
+
+  const body = $('detail-body');
+  if (card) {
+    $('detail-title').textContent = card.name;
+    const deadline = card.due && Number.isFinite(Date.parse(card.due))
+      ? formatDate.format(new Date(card.due))
+      : tr('Sin fecha');
+    const effort = card.effort === M.invalidEffort ? tr(card.effort) : shortEffort[M.efforts.indexOf(card.effort)];
+    const fields = node('dl', 'detail-fields');
+    for (const [label, value] of [
+      ['Lista', card.list], ['Prioridad', tr(card.priority)], ['Vencimiento', deadline], ['Esfuerzo', effort],
+    ]) fields.append(node('dt', '', tr(label)), node('dd', '', value));
+    body.replaceChildren(fields);
+  } else {
+    $('detail-title').textContent = tr('Tarjetas de esta celda');
+    const list = node('ul', 'detail-list');
+    for (const item of group) {
+      const row = node('li');
+      const button = node('button', '', item.name);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        showDetail(anchor, item, formatDate, true);
+        $('detail-open').focus({preventScroll: true});
+      });
+      row.append(button);
+      list.append(row);
+    }
+    body.replaceChildren(list);
+  }
+  $('card-detail').hidden = false;
+  positionDetail();
+}
+
+async function openSelectedCard() {
+  const card = detail?.card;
+  if (!card) return;
+  if (demo) {
+    notice('Ejemplo: en Trello esta tarjeta se abriría directamente.');
+    return;
+  }
+  const action = $('detail-open');
+  action.disabled = true;
+  try {
+    await t.showCard(card.id);
+    await t.closeModal();
+  } catch {
+    notice('No se pudo abrir la tarjeta. Actualiza la matriz e inténtalo de nuevo.');
+  } finally {
+    action.disabled = false;
+  }
+}
+
 function cardButton(card, formatDate) {
   const button = node('button', 'task');
   button.type = 'button';
-  button.append(node('span', 'task-name', card.name), node('span', 'meta', card.list));
-  const deadline = card.due && Number.isFinite(Date.parse(card.due))
-    ? formatDate.format(new Date(card.due))
-    : tr('Sin fecha');
-  const effort = card.effort === M.invalidEffort ? tr(card.effort) : shortEffort[M.efforts.indexOf(card.effort)];
-  button.append(node('span', 'meta' + (card.urgency === 'Vencidas' ? ' overdue' : ''),
-    mode === 'urgency' ? effort + ' · ' + deadline : deadline));
-  button.addEventListener('click', async () => {
-    if (demo) {
-      notice('Ejemplo: en Trello esta tarjeta se abriría directamente.');
-      return;
-    }
-    button.disabled = true;
-    try {
-      await t.showCard(card.id);
-      await t.closeModal();
-    } catch {
-      notice('No se pudo abrir la tarjeta. Actualiza la matriz e inténtalo de nuevo.');
-    } finally {
-      button.disabled = false;
-    }
+  button.setAttribute('aria-label', card.name);
+  button.setAttribute('aria-controls', 'card-detail');
+  button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('data-priority', String(M.priorities.indexOf(card.priority)));
+  button.append(node('span', 'task-name', M.compactTitle(card.name)));
+  button.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse') showDetail(button, card, formatDate, false);
+  });
+  button.addEventListener('pointerleave', hideTemporaryDetail);
+  button.addEventListener('focus', () => showDetail(button, card, formatDate, false));
+  button.addEventListener('blur', hideTemporaryDetail);
+  button.addEventListener('click', event => {
+    showDetail(button, card, formatDate, true);
+    if (event.detail === 0) $('detail-close').focus({preventScroll: true});
   });
   return button;
+}
+
+function fitMatrix() {
+  const stage = $('matrix-wrap');
+  const map = $('matrix');
+  if (!stage.clientHeight || !lanes.length || !lanes[0].cells.length) return;
+  const cells = lanes[0].cells.length;
+  const axis = map.firstElementChild.firstElementChild.offsetWidth;
+  const width = (stage.clientWidth - axis) / cells - 8;
+  const budget = stage.clientHeight - map.firstElementChild.offsetHeight - 3 * lanes.length;
+  const rowSizes = (columns, height) => lanes.map(lane =>
+    Math.max(34, 20 + height * Math.ceil(lane.maxCards / columns)));
+  const total = sizes => sizes.reduce((sum, size) => sum + size, 0);
+
+  const labelColumns = Math.max(1, Math.floor(width / 82));
+  const labelSizes = rowSizes(labelColumns, 27);
+  const labelsFit = width >= 62 && total(labelSizes) <= budget;
+  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 20));
+  const sizes = labelsFit ? labelSizes : rowSizes(columns, 20);
+  const clustered = total(sizes) > budget;
+  const rowHeight = Math.max(34, Math.floor(budget / lanes.length));
+  const capacity = columns * Math.max(1, Math.floor((rowHeight - 20) / 20));
+
+  map.setAttribute('data-density', labelsFit ? 'titles' : 'markers');
+  map.style.setProperty('--cards-per-line', columns);
+  lanes.forEach((lane, i) => {
+    lane.element.style.setProperty('--lane-height', (clustered ? rowHeight : sizes[i]) + 'px');
+    for (const {stack, cluster, count} of lane.cells) {
+      if (!cluster) continue;
+      stack.hidden = clustered && count > capacity;
+      cluster.hidden = !stack.hidden;
+    }
+  });
+  positionDetail();
 }
 
 function render() {
@@ -329,52 +448,77 @@ function render() {
   const rows = numeric ? pageOf(grid.rows, 'row') : grid.rows;
   const cols = numeric ? pageOf(grid.cols, 'column') : grid.cols;
   $('coordinate-pages').hidden = !numeric || (grid.rows.length <= pageSize.row && grid.cols.length <= pageSize.column);
-  const table = $('matrix');
-  table.replaceChildren();
-  table.className = numeric ? 'coordinates' : mode;
+  closeDetail();
+  const map = $('matrix');
+  map.replaceChildren();
+  map.className = 'matrix';
+  map.style.setProperty('--columns', Math.max(1, cols.length));
   const formatDate = new Intl.DateTimeFormat(settings.lang, {
     timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric',
   });
   const group = (row, col) => grid.groups.get(row + '|' + col) ?? [];
-  const head = node('thead');
-  const header = node('tr');
-  const corner = node('th', 'corner', numeric ? 'Y ↓ / X →' : tr('PRIORIDAD'));
-  corner.scope = 'col';
+  const countNode = (className, total) => {
+    const badge = node('span', className, String(total));
+    badge.setAttribute('aria-label', count(total, 'tarjeta', 'tarjetas'));
+    return badge;
+  };
+  const header = node('div', 'matrix-head');
+  header.setAttribute('role', 'row');
+  const corner = node('div', 'matrix-heading corner', numeric ? 'Y ↓ / X →' : tr('PRIORIDAD'));
+  corner.setAttribute('role', 'columnheader');
   header.append(corner);
   cols.forEach((col, i) => {
-    const th = node('th', '', tr(mode === 'effort' ? shortEffort[i] : col));
-    th.scope = 'col';
+    const heading = node('div', 'matrix-heading', tr(mode === 'effort' ? shortEffort[i] : col));
+    heading.setAttribute('role', 'columnheader');
     const total = numeric ? grid.columnTotals.get(col) ?? 0 : rows.reduce((sum, row) => sum + group(row, col).length, 0);
-    th.append(node('span', 'column-count', count(total, 'tarjeta', 'tarjetas')));
-    header.append(th);
+    heading.append(countNode('column-count', total));
+    header.append(heading);
   });
-  head.append(header);
-  table.append(head);
+  map.append(header);
 
-  const body = node('tbody');
-  rows.forEach((row, i) => {
-    const line = node('tr');
-    const th = node('th', 'row-label');
-    th.scope = 'row';
-    const name = node('span', numeric ? '' : 'priority-' + i, numeric ? tr(row) : undefined);
-    if (!numeric) name.append(node('i', 'dot'), document.createTextNode(tr(row)));
+  lanes = rows.map((row, i) => {
+    const lane = node('div', 'matrix-row');
+    lane.setAttribute('role', 'row');
+    const heading = node('div', 'row-label');
+    heading.setAttribute('role', 'rowheader');
+    const name = node('span', numeric ? '' : 'priority-' + i);
+    if (!numeric) name.append(node('i', 'dot'));
+    name.append(document.createTextNode(tr(row)));
     const total = numeric ? grid.rowTotals.get(row) : cols.reduce((sum, col) => sum + group(row, col).length, 0);
-    th.append(name, node('span', 'row-count', count(total, 'tarjeta', 'tarjetas')));
-    line.append(th);
-    cols.forEach((col, j) => {
-      const cell = node('td', 'cell' + (!numeric && mode === 'urgency' && j < 2 && i < 2 ? ' urgent' : ''));
+    heading.append(name, countNode('row-count', total));
+    lane.append(heading);
+    const cells = cols.map((col, j) => {
+      const cell = node('div', 'matrix-cell' + (!numeric && mode === 'urgency' && j < 2 && i < 2 ? ' urgent' : ''));
+      cell.setAttribute('role', 'cell');
       const cards = group(row, col);
-      cell.append(node('span', 'cell-count', count(cards.length, 'tarjeta', 'tarjetas')));
+      const badge = countNode('cell-count' + (cards.length ? '' : ' sr-only'), cards.length);
+      cell.append(badge);
+      let stack, cluster;
       if (cards.length) {
-        const stack = node('div', 'cell-stack');
+        stack = node('div', 'cell-stack');
         for (const card of cards) stack.append(cardButton(card, formatDate));
         cell.append(stack);
       }
-      line.append(cell);
+      if (cards.length > 1) {
+        cluster = node('button', 'task-cluster', String(cards.length));
+        cluster.type = 'button';
+        cluster.hidden = true;
+        cluster.setAttribute('aria-label', count(cards.length, 'tarjeta', 'tarjetas') + ' · ' + tr(row) + ' · ' + tr(col));
+        cluster.setAttribute('aria-controls', 'card-detail');
+        cluster.setAttribute('aria-expanded', 'false');
+        cluster.addEventListener('click', event => {
+          showDetail(cluster, null, formatDate, true, cards);
+          if (event.detail === 0) $('detail-close').focus({preventScroll:true});
+        });
+        cell.append(cluster);
+      }
+      lane.append(cell);
+      return {stack, cluster, count: cards.length};
     });
-    body.append(line);
+    map.append(lane);
+    return {element: lane, cells, maxCards: Math.max(0, ...cells.map(cell => cell.count))};
   });
-  table.append(body);
+  fitMatrix();
 }
 
 async function load() {
@@ -473,5 +617,20 @@ function closeFilterOutside(event) {
 }
 document.addEventListener('click', closeFilterOutside);
 document.addEventListener('focusin', closeFilterOutside);
+$('detail-open').addEventListener('click', openSelectedCard);
+$('detail-close').addEventListener('click', () => closeDetail(true));
+$('card-detail').addEventListener('pointerenter', () => clearTimeout(hideTimer));
+$('card-detail').addEventListener('pointerleave', hideTemporaryDetail);
+$('matrix-wrap').addEventListener('scroll', positionDetail);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && detail) {
+    event.stopPropagation();
+    closeDetail(detail.pinned);
+  }
+});
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(fitMatrix).observe($('matrix-wrap'));
+}
+
 localize();
 load();

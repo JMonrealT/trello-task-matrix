@@ -2,10 +2,10 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=compact-access">
+<link rel="stylesheet" href="./matrix.css?v=overview">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=auth-return" defer></script>
-<script src="./model.js?v=title-axis" defer></script><script src="./matrix.js?v=auth-return" defer></script>
+<script src="./locale.js?v=overview" defer></script>
+<script src="./model.js?v=overview" defer></script><script src="./matrix.js?v=overview" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
@@ -67,6 +67,14 @@
     <div id="column-page" hidden><button id="prev-column" type="button" data-text>Columnas anteriores</button><span id="column-range"></span><button id="next-column" type="button" data-text>Columnas siguientes</button></div>
   </div>
   <div id="notice" role="status" hidden></div>
-  <div class="table-wrap" id="table-wrap"><table id="matrix" aria-label="Matriz de tareas"></table></div>
+  <div class="matrix-wrap" id="matrix-wrap"><div id="matrix" role="table" aria-label="Matriz de tareas"></div></div>
 </main>
+<aside id="card-detail" class="card-detail" aria-labelledby="detail-title" hidden>
+  <div class="detail-heading">
+    <h2 id="detail-title"></h2>
+    <button id="detail-close" type="button" class="detail-close" aria-label="Cerrar detalle" hidden>×</button>
+  </div>
+  <div id="detail-body"></div>
+  <button id="detail-open" type="button" class="detail-open" data-text hidden>Abrir en Trello</button>
+</aside>
 </body></html>

@@ -1,13 +1,13 @@
 const assert=require('node:assert/strict'), vm=require('node:vm'),fs=require('node:fs'),M=require('../model.js');
 class Element {
- constructor(tag){this.tagName=tag;this.children=[];this.handlers={};this.attributes={};this.value='';this.checked=false;this.hidden=false;this.textContent='';this.className=''}
+ constructor(tag){this.tagName=tag;this.children=[];this.handlers={};this.attributes={};this.value='';this.checked=false;this.hidden=false;this.textContent='';this.className='';this.style={setProperty(){}}}
  append(...xs){this.children.push(...xs)}
  replaceChildren(...xs){this.children=xs}
  addEventListener(type,fn){this.handlers[type]=fn}
  setAttribute(k,v){this.attributes[k]=v}
  contains(){return false}
 }
-const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','classification','labels-mode','coordinates-mode','coordinate-help','coordinate-x','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range','trello-access','trello-key-form','trello-authorize','trello-replace-key'].map(x=>[x,new Element('div')]));
+const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','classification','labels-mode','coordinates-mode','coordinate-help','coordinate-x','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range','trello-access','trello-key-form','trello-authorize','trello-replace-key','detail-open','detail-close','card-detail','matrix-wrap'].map(x=>[x,new Element('div')]));
 const doc={documentElement:{},getElementById:id=>elements[id],createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text}),addEventListener(){},querySelector(){return {open:false}},querySelectorAll(){return []}};
 let opened,modalClosed=false;
 const listId = n => String(n).padStart(24, '0');
@@ -34,7 +34,7 @@ const fetch=async (url,options)=>{
  return {ok:true,json:async()=>[listCards.get(id)]};
 };
 const context=vm.createContext({
- window:{MatrixModel:M,TrelloPowerUp:{iframe:()=>sdk}},document:doc,navigator:{language:'es'},
+ window:{MatrixModel:M,TrelloPowerUp:{iframe:()=>sdk}},clearTimeout,setTimeout,document:doc,navigator:{language:'es'},
  location:{search:''},localStorage:{getItem:()=> 'a'.repeat(32)},fetch,AbortSignal,URL,URLSearchParams,Intl,Date,Map,Set,console
 });
 vm.runInContext(fs.readFileSync(require.resolve('../locale.js'),'utf8'),context);
@@ -45,18 +45,18 @@ const click=(id)=>elements[id].handlers.click();
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(tasks().length,2);
  assert.deepEqual(requested,[listId(1),listId(2)]);
- const firstCellCount = allNodes(elements.matrix).filter(e=>e.className==='cell-count');
+ const firstCellCount = allNodes(elements.matrix).filter(e=>e.className?.startsWith('cell-count'));
  assert.equal(firstCellCount.length,24);
- assert.equal(firstCellCount.filter(e=>e.textContent==='1 tarjeta').length,2);
- assert.equal(elements.matrix.children[0].children[0].children.length,7);
- click('effort');assert.equal(elements.matrix.children[0].children[0].children.length,5);
+ assert.equal(firstCellCount.filter(e=>e.textContent==='1').length,2);
+ assert.equal(elements.matrix.children[0].children.length,7);
+ click('effort');assert.equal(elements.matrix.children[0].children.length,5);
  click('none');assert.equal(tasks().length,0);
  click('all');assert.equal(tasks().length,2);
  const first=elements['list-options'].children[0].children[0];first.checked=false;first.handlers.change();
  assert.equal(tasks().length,1);
  elements.search.value='no coincide';elements.search.handlers.input();assert.equal(tasks().length,0);
  elements.search.value='';elements.search.handlers.input();assert.equal(tasks().length,1);
- await tasks()[0].handlers.click();assert.equal(opened,'B');assert.equal(modalClosed,true);
+ assert.equal(tasks()[0].attributes['aria-label'],'Artículo');
  await click('refresh');await new Promise(resolve=>setImmediate(resolve));assert.equal(tasks().length,1);
  assert.deepEqual(requested,[listId(1),listId(2),listId(1),listId(2)]);
  console.log('OK: solo listas permitidas solicitadas, renderizado en DOM simulado, cambio de eje, filtro múltiple, búsqueda, actualización, exclusión y apertura de tarjeta');

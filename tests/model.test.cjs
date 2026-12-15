@@ -64,4 +64,6 @@ const byEffort = M.coordinateMatrix(classified,'effort');
 assert.deepEqual(byEffort.cols,[...M.efforts,M.invalidEffort]);
 assert.equal(byEffort.groups.get('8.5|'+M.efforts[1]).length,1);
 assert.equal(byEffort.rowTotals.get('8.5'),2);
+assert.equal(M.compactTitle('(8.5, 120.25) Preparar informe'),'Preparar informe');
+assert.equal(M.compactTitle('(8.5, 120.25)'), '(8.5, 120.25)');
 console.log('OK: fechas, exclusiones, etiquetas y coordenadas decimales exactas');

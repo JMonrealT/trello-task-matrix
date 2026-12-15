@@ -61,8 +61,12 @@
     if (integer > limit || (integer === limit && decimal)) return null;
     return decimal ? integer + '.' + decimal : String(integer);
   }
+  const coordinatePrefix = /^\s*\(\s*(\d+(?:\.\d*)?|\.\d+)\s*,\s*(\d+(?:\.\d*)?|\.\d+)\s*\)/;
+  function compactTitle(title) {
+    return title.replace(coordinatePrefix,'').trim() || title;
+  }
   function coordinates(title) {
-    const prefix = title.match(/^\s*\(\s*(\d+(?:\.\d*)?|\.\d+)\s*,\s*(\d+(?:\.\d*)?|\.\d+)\s*\)/);
+    const prefix = title.match(coordinatePrefix);
     if (!prefix) return null;
     const y = decimalWithin(prefix[1], 9);
     const x = decimalWithin(prefix[2], 999);
@@ -106,5 +110,5 @@
     for(const cell of groups.values()) cell.sort(sortTasks);
     return {rows,cols,groups};
   }
-  return {priorities,efforts,urgency,invalidPriority,invalidEffort,invalidCoordinates,norm,dueBucket,activeLists,tasks,matrix,coordinates,coordinateMatrix};
+  return {priorities,efforts,urgency,invalidPriority,invalidEffort,invalidCoordinates,norm,dueBucket,activeLists,tasks,matrix,compactTitle,coordinates,coordinateMatrix};
 });

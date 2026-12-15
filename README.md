@@ -1,8 +1,10 @@
 # Trello Task Matrix · Matriz de tareas
 
-Power-Up gratuito con código fuente público para organizar las tarjetas visibles de un tablero. Los recuentos por celda, fila y columna reflejan la selección de listas y la búsqueda por título. Pulsa una tarjeta para abrirla en Trello.
+Power-Up gratuito con código fuente público para organizar las tarjetas visibles de un tablero. Los recuentos por celda, fila y columna reflejan la selección de listas y la búsqueda por título.
 
 ## Uso
+
+Las tarjetas se compactan al reducirse el espacio disponible. En una vista densa pueden verse como puntos. Si una celda contiene más tarjetas de las que caben, pulsa su grupo para desplegarlas. Pasa el puntero sobre una tarjeta para ver su ficha temporalmente o pulsa la tarjeta para fijar la ficha y acceder a **Abrir en Trello**.
 
 ### Etiquetas
 
