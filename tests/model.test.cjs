@@ -1,0 +1,53 @@
+const assert=require('node:assert/strict'),M=require('../model.js');
+const now=new Date('2026-12-15T14:00:00+01:00');
+for(const [date,expected] of [
+ ['2026-12-15T13:59:00+01:00','Vencidas'],
+ ['2026-12-15T19:00:00+01:00','Hoy'],
+ ['2026-12-20T23:59:00+01:00','Esta semana'],
+ ['2026-12-21T00:00:00+01:00','Próxima semana'],
+ ['2026-12-28T00:00:00+01:00','Más adelante'],
+ [null,'Sin fecha']
+])assert.equal(M.dueBucket(date,now),expected);
+assert.equal(M.dueBucket('2026-03-30T00:00:00+02:00',new Date('2026-03-29T22:30:00+02:00')),'Próxima semana');
+const lists=[{id:'a',name:'DOCENCIA'},{id:'b',name:'CREDENCIALES'},{id:'c',name:'HECHO'}];
+const cards=[
+ {id:'1',name:'a',idList:'a',labels:[{name:'PRIORITARIO'},{name:'Trabajo (1-2h)'}]},
+ {id:'2',name:'b',idList:'a',labels:[{name:'Opcional'},{name:'Importante'}]},
+ {id:'3',name:'secret',idList:'b',labels:[]},{id:'4',name:'closed',idList:'c',labels:[]},
+ {id:'5',name:'done',idList:'a',dueComplete:true,labels:[]}
+];
+const items=M.tasks(cards,lists,now);assert.equal(items.length,2);
+assert.equal(items[0].priority,'PRIORITARIO');assert.equal(items[0].effort,'Trabajo (1-2h)');
+assert.equal(items[1].priority,M.invalidPriority);assert.equal(items[1].effort,M.invalidEffort);
+const options={labels:{Importante:'High impact'},hidden:['SOPORTE']};
+const otherLists=[...lists,{id:'d',name:'Soporte'},{id:'e',name:'Panel de control'}];
+const otherCards=[
+ {id:'6',name:'custom',idList:'a',labels:[{name:'high impact'},{name:'Work (1-2h)'}]},
+ {id:'7',name:'hidden',idList:'d',labels:[]},{id:'8',name:'control',idList:'e',labels:[]},
+];
+const configured=M.tasks(otherCards,otherLists,now,options);
+assert.equal(configured.length,1);
+assert.equal(configured[0].priority,'Importante');
+assert.equal(configured[0].effort,'Trabajo (1-2h)');
+for(const mode of ['urgency','effort']){
+ const m=M.matrix(items,mode);assert.equal([...m.groups.values()].flat().length,2);
+ assert.equal(m.groups.get('PRIORITARIO|'+(mode==='effort'?'Trabajo (1-2h)':'Sin fecha')).length,1)
+}
+for (const [title, expected] of [
+ ['(9,999) Límites', {y:'9',x:'999'}],
+ ['( 08.50, 0120.250 ) Informe', {y:'8.5',x:'120.25'}],
+ ['(.5,0) Inicio', {y:'0.5',x:'0'}],
+ ['(9.0000000000000000001,0) Fuera de eje', null],
+ ['(8,999.01) Fuera de eje', null],
+ ['(8,1,25) Coma decimal', null],
+ ['Llega tarde (8,120)', null],
+ ['(-1,5) Negativo', null],
+]) assert.deepEqual(M.coordinates(title), expected);
+const coordinateItems = ['(8.5,120.25) A', '(8.50,120.250) B', '(8.500000000000000001,3) C', 'Revisar'];
+const grid = M.coordinateMatrix(coordinateItems.map(name=>({name,coordinates:M.coordinates(name)})));
+assert.deepEqual(grid.rows, ['8.500000000000000001','8.5',M.invalidCoordinates]);
+assert.deepEqual(grid.cols, ['3','120.25',M.invalidCoordinates]);
+assert.equal(grid.groups.get('8.5|120.25').length,2);
+assert.equal(grid.rowTotals.get('8.5'),2);
+assert.equal(grid.columnTotals.get('120.25'),2);
+console.log('OK: fechas, exclusiones, etiquetas y coordenadas decimales exactas');

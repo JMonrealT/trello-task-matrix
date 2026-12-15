@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matriz de tareas</title>
+<link rel="stylesheet" href="./matrix.css">
+<script src="https://p.trellocdn.com/power-up.min.js" defer></script>
+<script src="./locale.js" defer></script>
+<script src="./model.js" defer></script><script src="./matrix.js" defer></script>
+</head><body>
+<header class="toolbar">
+  <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
+  <div class="controls">
+    <div id="classification" class="segmented" role="group" aria-label="Modo de clasificación">
+      <button id="labels-mode" aria-pressed="true" type="button" data-text>Etiquetas</button>
+      <button id="coordinates-mode" aria-pressed="false" type="button" data-text>Código en título</button>
+    </div>
+    <div id="axis" class="segmented" role="group" aria-label="Eje horizontal">
+      <button id="urgency" aria-pressed="true" type="button" data-text>Urgencia</button>
+      <button id="effort" aria-pressed="false" type="button" data-text>Esfuerzo</button>
+    </div>
+    <details class="filter"><summary id="filter-summary">Todas las listas</summary>
+      <div class="filter-panel">
+        <div class="filter-actions"><button id="all" type="button" data-text>Todas</button><button id="none" type="button" data-text>Ninguna</button></div>
+        <div id="list-options"></div>
+      </div>
+    </details>
+    <label class="search"><span class="sr-only" data-text>Buscar tarjetas</span><input id="search" type="search" placeholder="Buscar tarjeta"></label>
+    <button id="refresh" class="refresh" type="button" data-text>Actualizar</button>
+  </div>
+</header>
+<main>
+  <details id="settings" class="settings" hidden>
+    <summary data-text>Configuración</summary>
+    <form id="settings-form">
+      <label><span id="language-label" data-text>Idioma</span>
+        <select id="language" aria-labelledby="language-label"><option value="es">Español</option><option value="en">English</option></select>
+      </label>
+      <fieldset><legend data-text>Etiquetas de Trello</legend>
+        <p data-text>Deja un campo vacío para usar las etiquetas predeterminadas.</p>
+        <div id="label-options"></div>
+      </fieldset>
+      <label><span data-text>Listas adicionales que se deben excluir, una por línea</span>
+        <textarea id="hidden-lists" rows="3" maxlength="1500"></textarea>
+      </label>
+      <button id="save-settings" type="submit" data-text>Guardar</button>
+      <p id="settings-status" role="status"></p>
+    </form>
+  </details>
+  <div id="stats" class="stats" aria-live="polite">Cargando…</div>
+  <p id="coordinate-help" class="coordinate-help" hidden data-text>Usa (Y,X) al principio del título. Y va de 0 a 9 y X de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe</p>
+  <div id="coordinate-pages" class="coordinate-pages" hidden>
+    <div id="row-page" hidden><button id="prev-row" type="button" data-text>Filas anteriores</button><span id="row-range"></span><button id="next-row" type="button" data-text>Filas siguientes</button></div>
+    <div id="column-page" hidden><button id="prev-column" type="button" data-text>Columnas anteriores</button><span id="column-range"></span><button id="next-column" type="button" data-text>Columnas siguientes</button></div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div class="table-wrap" id="table-wrap"><table id="matrix" aria-label="Matriz de tareas"></table></div>
+</main>
+</body></html>

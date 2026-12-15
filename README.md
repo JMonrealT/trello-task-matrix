@@ -1,0 +1,60 @@
+# Trello Task Matrix · Matriz de tareas
+
+Power-Up gratuito con código fuente público para organizar las tarjetas visibles de un tablero. Los recuentos por celda, fila y columna reflejan la selección de listas y la búsqueda por título. Pulsa una tarjeta para abrirla en Trello.
+
+## Uso
+
+### Etiquetas
+
+La prioridad ocupa el eje vertical. Puedes alternar el eje horizontal entre urgencia por vencimiento y esfuerzo estimado.
+
+- Las prioridades predeterminadas son **PRIORITARIO**, **Importante**, **Conveniente** y **Opcional**. También se reconocen **High priority**, **Important**, **Convenient** y **Optional**.
+- Por defecto, el esfuerzo se toma de **Tarea (<1h)**, **Trabajo (1-2h)**, **Proyecto (2-6h)** y **Gran proyecto (>6h)**. Las etiquetas inglesas equivalentes son **Task (<1h)**, **Work (1-2h)**, **Project (2-6h)** y **Large project (>6h)**.
+- Si falta una etiqueta reconocida o varias categorías del mismo eje coinciden, la tarjeta aparece en una fila o columna de revisión.
+- La urgencia distingue entre vencidas, hoy, esta semana, próxima semana, más adelante y sin fecha. Las semanas van de lunes a domingo en Europe/Madrid. Si la hora de vencimiento ya pasó, la tarjeta figura como vencida.
+- Se omiten las tarjetas archivadas, las marcadas como completadas y las listas **HECHO**, **CREDENCIALES**, **PANEL DE CONTROL** e **INFORMACIÓN**. También se excluyen **Done**, **Credentials** y **Control panel**.
+- En **Configuración** puedes elegir el idioma, asignar tus etiquetas a las categorías y añadir listas excluidas por nombre. Los ajustes se guardan en Trello para tu usuario y tablero.
+
+### Código en título
+
+Escribe un código \`(Y,X)\` al principio del título de la tarjeta, por ejemplo \`(8.5,120.25) Preparar informe\`. **Y** va de **0 a 9** y se ordena de mayor a menor, de arriba abajo. **X** va de **0 a 999** y se ordena de menor a mayor, de izquierda a derecha. Usa coma para separar las coordenadas y punto para los decimales. Se conserva la precisión decimal y los ceros finales no cambian la posición, así que \`8.5\` y \`8.50\` ocupan la misma fila. Las tarjetas sin prefijo o con coordenadas fuera de rango aparecen en **Sin código válido**.
+
+La matriz muestra las coordenadas que aparecen en las tarjetas filtradas. Si hay muchas, puedes recorrer las filas y columnas por separado. Sus recuentos abarcan todas las tarjetas filtradas, incluidas las que quedan fuera de la página visible.
+
+## Instalación privada
+
+1. Activa GitHub Pages desde la rama principal y la carpeta raíz. Comprueba que `index.html` se sirve por HTTPS.
+2. Crea un Power-Up en el [portal de administración de Trello](https://trello.com/apps/admin) y elige el espacio de trabajo donde se instalará. Usa la URL completa de `index.html` como **Iframe Connector URL**.
+3. Activa la capacidad **board-buttons**. Añade el Power-Up desde el menú de Power-Ups del tablero.
+4. Abre **Matriz** desde el tablero. Cambia de eje, selecciona varias listas, busca una tarjeta por título y comprueba que puedes abrirla y que los recuentos cambian. El SDK de Trello devuelve las tarjetas visibles, por lo que un filtro de Trello también limita el resultado.
+
+## Demo y pruebas
+
+La vista `matrix.html?demo=1` contiene datos ficticios. Añade `&lang=en` para verla en inglés.
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1
+```
+
+[Demo local](http://127.0.0.1:8765/matrix.html?demo=1)
+
+```sh
+node --test tests/model.test.cjs tests/ui-mock.test.cjs
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium
+node tests/browser.test.cjs
+```
+
+La prueba de navegador intercepta las solicitudes y sirve el código local con un SDK simulado. Puedes usar una instalación existente mediante la variable `CHROMIUM`.
+
+## Privacidad y publicación
+
+El Power-Up usa el SDK de Trello dentro del tablero. Los títulos, etiquetas, listas y fechas se procesan en memoria en el navegador. El SDK proporciona las tarjetas visibles y se descartan las de las listas excluidas antes de renderizar. No se solicitan descripciones, adjuntos ni listas de comprobación. El alojamiento estático sirve el código y los archivos visuales. Los ajustes que el usuario guarda se almacenan como datos privados del Power-Up en Trello. La aplicación no escribe en las tarjetas ni incorpora claves, tokens, telemetría o un servidor de datos.
+
+Para preparar la ficha oficial, utiliza las descripciones bilingües de abajo y un tablero de prueba con datos ficticios. El directorio requiere el ID del Power-Up, su URL de conector y la revisión de Atlassian. Consulta las [normas del directorio](https://developer.atlassian.com/cloud/trello/guides/power-ups/public-power-up-guidelines/) y el [proceso de envío](https://developer.atlassian.com/cloud/trello/guides/power-ups/submitting-your-power-up/).
+
+**Español.** Explora tus tarjetas en una matriz de prioridad y urgencia o esfuerzo. También puedes usar coordenadas decimales al inicio del título para ubicar cada tarjeta con precisión. Filtra por lista, busca por título y abre cada tarjeta desde su celda.
+
+**English.** Browse your cards in a matrix of priority and urgency or effort. You can also use decimal coordinates at the beginning of a title to position a card precisely. Filter by list, search by title, and open each card from its cell.
+
+Licencia [Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0)](LICENSE). Atribución: JMonrealT y colaboradores de Trello Task Matrix.

@@ -1,0 +1,41 @@
+'use strict';
+
+const MatrixLocale = (() => {
+  const messages = {
+    'Matriz de tareas': 'Task matrix', 'Matriz': 'Matrix',
+    'Prioridad × urgencia': 'Priority × urgency', 'Prioridad × esfuerzo': 'Priority × effort',
+    'Eje horizontal': 'Horizontal axis', 'Urgencia': 'Urgency', 'Esfuerzo': 'Effort',
+    'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código en título': 'Title code',
+    'Coordenadas del título': 'Title coordinates', 'Sin código válido': 'No valid code',
+    'Usa (Y,X) al principio del título. Y va de 0 a 9 y X de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe':
+      'Start the title with (Y,X). Y ranges from 0 to 9 and X from 0 to 999. Use a decimal point. Example: (8.5,120.25) Prepare report',
+    'Filas anteriores': 'Previous rows', 'Filas siguientes': 'Next rows',
+    'Columnas anteriores': 'Previous columns', 'Columnas siguientes': 'Next columns',
+    'Filas': 'Rows', 'Columnas': 'Columns', 'de': 'of',
+    'Todas las listas': 'All lists', 'Todas': 'All', 'Ninguna': 'None',
+    'Buscar tarjetas': 'Search cards', 'Buscar tarjeta': 'Search by title', 'Actualizar': 'Refresh',
+    'Cargando…': 'Loading…', 'Sin datos': 'No data', 'PRIORIDAD': 'PRIORITY',
+    'PRIORITARIO': 'HIGH PRIORITY', 'Importante': 'Important', 'Conveniente': 'Convenient', 'Opcional': 'Optional',
+    'Vencidas': 'Overdue', 'Hoy': 'Today', 'Esta semana': 'This week', 'Próxima semana': 'Next week',
+    'Más adelante': 'Later', 'Sin fecha': 'No due date', 'Revisar prioridad': 'Check priority',
+    'Revisar duración': 'Check effort', 'Configuración': 'Settings', 'Idioma': 'Language',
+    'Etiquetas de Trello': 'Trello labels', 'Deja un campo vacío para usar las etiquetas predeterminadas.':
+      'Leave a field empty to use the default labels.',
+    'Listas adicionales que se deben excluir, una por línea': 'Additional lists to exclude, one per line',
+    'Guardar': 'Save', 'Configuración guardada.': 'Settings saved.',
+    'En esta sesión se aplicarán los cambios, pero Trello no los ha guardado.':
+      'The changes apply to this session, but Trello could not save them.',
+    'Vista de demostración · datos ficticios.': 'Demo view · sample data.',
+    'Ejemplo: en Trello esta tarjeta se abriría directamente.': 'Example: in Trello this card would open directly.',
+    'No se pudo abrir la tarjeta. Actualiza la matriz e inténtalo de nuevo.':
+      'Could not open the card. Refresh the matrix and try again.',
+    'No se han podido leer las tarjetas. Abre la matriz desde el botón de Trello y pulsa Actualizar.':
+      'Could not read the cards. Open the matrix from the Trello button and select Refresh.',
+    'tarjeta': 'card', 'tarjetas': 'cards', 'lista': 'list', 'listas': 'lists',
+    'prioritarias': 'high priority', 'vencidas': 'overdue', 'sin fecha': 'without a due date',
+    'con etiquetas por revisar': 'with labels to check',
+  };
+  const language = value => /^en(?:[-_]|$)/i.test(value ?? '') ? 'en' : 'es';
+  const translate = (lang, text) => lang === 'en' ? (messages[text] ?? text) : text;
+  return { language, translate };
+})();
