@@ -403,19 +403,30 @@ function fitMatrix() {
   const labelSizes = rowSizes(labelColumns, 27);
   const labelsFit = width >= 62 && total(labelSizes) <= budget;
   const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 20));
-  const sizes = labelsFit ? labelSizes : rowSizes(columns, 20);
+  const cardHeight = labelsFit ? 27 : 20;
+  const sizes = labelsFit ? labelSizes : rowSizes(columns, cardHeight);
   const clustered = total(sizes) > budget;
   const rowHeight = Math.max(34, Math.floor(budget / lanes.length));
-  const capacity = columns * Math.max(1, Math.floor((rowHeight - 20) / 20));
 
   map.setAttribute('data-density', labelsFit ? 'titles' : 'markers');
-  map.style.setProperty('--cards-per-line', columns);
   lanes.forEach((lane, i) => {
     lane.element.style.setProperty('--lane-height', (clustered ? rowHeight : sizes[i]) + 'px');
+  });
+  const laneHeights = lanes.map(lane => clustered ? rowHeight : lane.element.clientHeight);
+
+  lanes.forEach((lane, i) => {
+    const height = Math.max(cardHeight, laneHeights[i] - 20);
+    const availableRows = Math.max(1, Math.floor(height / cardHeight));
+    const aspect = labelsFit ? 2 : 1;
     for (const {stack, cluster, count} of lane.cells) {
-      if (!cluster) continue;
-      stack.hidden = clustered && count > capacity;
-      cluster.hidden = !stack.hidden;
+      if (!stack) continue;
+      const balancedColumns = Math.round(Math.sqrt(count * Math.max(1, width) / (height * aspect)));
+      const cellColumns = Math.min(count, columns, Math.max(Math.ceil(count / availableRows), balancedColumns));
+      stack.style.setProperty('--cell-columns', cellColumns);
+      if (cluster) {
+        stack.hidden = clustered && count > columns * availableRows;
+        cluster.hidden = !stack.hidden;
+      }
     }
   });
   positionDetail();
@@ -512,7 +523,11 @@ function render() {
       let stack, cluster;
       if (cards.length) {
         stack = node('div', 'cell-stack');
-        for (const card of cards) stack.append(cardButton(card, formatDate));
+        for (const card of cards) {
+          const slot = node('div', 'card-slot');
+          slot.append(cardButton(card, formatDate));
+          stack.append(slot);
+        }
         cell.append(stack);
       }
       if (cards.length > 1) {

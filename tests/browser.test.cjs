@@ -91,6 +91,29 @@ async function serve(context, sdkBody) {
     await page.locator('.task').first().waitFor();
     assert.equal(await page.locator('.task').count(), 10);
     assert.equal(await page.locator('.matrix-head .matrix-heading').count(), 7);
+    const layout = await demo.newPage();
+    await layout.goto(site + '/matrix.html?demo=1');
+    await layout.locator('.task').first().waitFor();
+    const inspectCell = () => layout.locator('.cell-stack').filter({hasText:'Revisar informe'}).evaluate(stack => {
+      const {x, y, width, height} = stack.getBoundingClientRect();
+      const points = [...stack.querySelectorAll('.task')].map(card => {
+        const box = card.getBoundingClientRect();
+        return {x:(box.x + box.width/2 - x)/width, y:(box.y + box.height/2 - y)/height};
+      });
+      return points;
+    });
+    const [center] = await inspectCell();
+    assert.ok(Math.abs(center.x - 0.5) < 0.03 && Math.abs(center.y - 0.5) < 0.03);
+    await layout.evaluate(() => {
+      const sample = cards[0];
+      cards = cards.concat(Array.from({length:8},(_, i)=>({...sample,id:'layout-'+i,name:'Distribución de prueba '+i})));
+      render();
+    });
+    const positions = await inspectCell();
+    assert.equal(positions.length,9);
+    assert.ok(Math.max(...positions.map(point=>point.x)) - Math.min(...positions.map(point=>point.x)) > 0.25);
+    assert.ok(Math.max(...positions.map(point=>point.y)) - Math.min(...positions.map(point=>point.y)) > 0.45);
+    await layout.close();
 
     const counts = async selector => (await page.locator(selector).allTextContents())
       .reduce((sum, text) => sum + parseInt(text, 10), 0);
@@ -199,7 +222,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=point-size', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=spread-cards', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
