@@ -14,14 +14,14 @@ const initialLanguage = MatrixLocale.language(query.get('lang') || navigator.lan
 const staticText = [...document.querySelectorAll('[data-text]')].map(element => [element, element.textContent]);
 const shortEffort = ['<1 h', '1–2 h', '2–6 h', '>6 h', M.invalidEffort];
 const markerEncodings = {
-  urgency: {field: 'effort', categories: M.efforts, sizes: [5, 7, 10, 13], legend: 'Punto mayor · más esfuerzo'},
-  effort: {field: 'urgency', categories: M.urgency, sizes: [13, 11, 9, 7, 5, 4], legend: 'Punto mayor · más urgencia'},
+  urgency: {field: 'effort', categories: M.efforts, sizes: [6, 11, 16, 22], legend: 'Punto mayor · más esfuerzo'},
+  effort: {field: 'urgency', categories: M.urgency, sizes: [22, 18, 14, 10, 7, 5], legend: 'Punto mayor · más urgencia'},
 };
 
 let t, lists = [], cards = [], selection = new Set(), mode = 'urgency', loaded = false;
 let apiKey = '', restApi;
 let settings = { lang: initialLanguage, labels: {}, hidden: [] };
-let numeric = false;
+let numeric = false, groupByList = false;
 let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
@@ -316,7 +316,26 @@ function cardControl(card, className, label) {
   return control;
 }
 
-function showDetail(anchor, card, formatDate, pinned, group = null) {
+function orderedCards(cards) {
+  const scale = markerEncodings[mode];
+  if (!scale) return cards;
+  const rank = card => {
+    const index = scale.categories.indexOf(card[scale.field]);
+    return index < 0 ? scale.categories.length : index;
+  };
+  return [...cards].sort((a, b) => rank(a) - rank(b));
+}
+
+function splitByList(cards) {
+  const groups = new Map();
+  for (const card of cards) {
+    if (!groups.has(card.listId)) groups.set(card.listId, {name: card.list, cards: []});
+    groups.get(card.listId).cards.push(card);
+  }
+  return [...groups.values()];
+}
+
+function showDetail(anchor, card, formatDate, pinned, group = null, groupName = null) {
   clearTimeout(hideTimer);
   if (detail?.pinned && !pinned) return;
   closeDetail();
@@ -341,20 +360,25 @@ function showDetail(anchor, card, formatDate, pinned, group = null) {
     ]) fields.append(node('dt', '', tr(label)), node('dd', '', value));
     body.replaceChildren(fields);
   } else {
-    $('detail-title').textContent = tr('Tarjetas de esta celda');
-    const list = node('ul', 'detail-list');
-    for (const item of group) {
-      const row = node('li');
-      const link = cardControl(item, 'detail-choice', item.name);
-      link.addEventListener('click', () => {
-        setTimeout(() => {
-          if (detail?.anchor === anchor) showDetail(anchor, item, formatDate, true);
-        }, 0);
-      });
-      row.append(link);
-      list.append(row);
+    $('detail-title').textContent = groupName ?? tr('Tarjetas de esta celda');
+    const sections = groupByList && !groupName ? splitByList(group) : [{cards: group}];
+    body.replaceChildren();
+    for (const section of sections) {
+      if (section.name) body.append(node('h3', 'detail-list-title', section.name));
+      const list = node('ul', 'detail-list');
+      for (const item of section.cards) {
+        const row = node('li');
+        const link = cardControl(item, 'detail-choice', item.name);
+        link.addEventListener('click', () => {
+          setTimeout(() => {
+            if (detail?.anchor === anchor) showDetail(anchor, item, formatDate, true);
+          }, 0);
+        });
+        row.append(link);
+        list.append(row);
+      }
+      body.append(list);
     }
-    body.replaceChildren(list);
   }
   $('card-detail').hidden = false;
   positionDetail();
@@ -370,7 +394,7 @@ function cardButton(card, formatDate) {
   if (encoding) {
     const category = card[encoding.field];
     const size = encoding.sizes[encoding.categories.indexOf(category)];
-    button.style.setProperty('--marker-size', (size ?? 4) + 'px');
+    button.style.setProperty('--marker-size', (size ?? 5) + 'px');
     if (!size || category === 'Sin fecha') button.setAttribute('data-marker-unclassified', '');
   }
   button.append(node('span', 'task-name', M.compactTitle(card.name)));
@@ -387,26 +411,86 @@ function cardButton(card, formatDate) {
   return button;
 }
 
+function cardStack(cards, formatDate) {
+  const stack = node('div', 'cell-stack');
+  for (const card of cards) {
+    const slot = node('div', 'card-slot');
+    slot.append(cardButton(card, formatDate));
+    stack.append(slot);
+  }
+  return stack;
+}
+
+function clusterButton(cards, formatDate, className, label, name = null) {
+  const button = node('button', className, label);
+  button.type = 'button';
+  button.hidden = true;
+  button.setAttribute('aria-controls', 'card-detail');
+  button.setAttribute('aria-expanded', 'false');
+  button.addEventListener('click', event => {
+    showDetail(button, null, formatDate, true, cards, name);
+    if (event.detail === 0) $('detail-close').focus({preventScroll: true});
+  });
+  return button;
+}
+
+function listGroups(cards, formatDate) {
+  const container = node('div', 'list-groups');
+  const groups = splitByList(cards).map(({name, cards}) => {
+    const element = node('div', 'list-group');
+    element.setAttribute('role', 'group');
+    element.setAttribute('aria-label', name);
+    const title = name + ' · ' + cards.length;
+    const label = node('span', 'list-group-label', title);
+    label.title = name;
+    const stack = cardStack(cards, formatDate);
+    const summary = clusterButton(cards, formatDate, 'list-group-toggle', title, name);
+    summary.setAttribute('aria-label', name + ' · ' + count(cards.length, 'tarjeta', 'tarjetas'));
+    element.append(label, stack, summary);
+    container.append(element);
+    return {element, label, stack, summary, count: cards.length};
+  });
+  return {container, groups};
+}
+
+const groupHeaderHeight = 22;
+const groupGap = 4;
+const cardRowsHeight = (count, columns, cardHeight) => Math.ceil(count / columns) * cardHeight;
+function groupSizes(groups, columns, cardHeight) {
+  return groups.map(g => groupHeaderHeight + cardRowsHeight(g.count, columns, cardHeight));
+}
+
+function fitStack(stack, count, columns, width, height, cardHeight, aspect) {
+  const rows = Math.max(1, Math.floor(height / cardHeight));
+  const balanced = Math.round(Math.sqrt(count * Math.max(1, width) / (Math.max(1, height) * aspect)));
+  const fitted = Math.min(count, columns, Math.max(Math.ceil(count / rows), balanced));
+  stack.style.setProperty('--cell-columns', fitted);
+  return count <= columns * rows;
+}
+
 function fitMatrix() {
   const stage = $('matrix-wrap');
   const map = $('matrix');
   if (!stage.clientHeight || !lanes.length || !lanes[0].cells.length) return;
   const cells = lanes[0].cells.length;
   const axis = map.firstElementChild.firstElementChild.offsetWidth;
-  const width = (stage.clientWidth - axis) / cells - 8;
+  const width = (stage.clientWidth - axis) / cells - (groupByList ? 16 : 8);
   const budget = stage.clientHeight - map.firstElementChild.offsetHeight - 3 * lanes.length;
-  const rowSizes = (columns, height) => lanes.map(lane =>
-    Math.max(34, 20 + height * Math.ceil(lane.maxCards / columns)));
   const total = sizes => sizes.reduce((sum, size) => sum + size, 0);
+  const rowSizes = (columns, height) => lanes.map(lane => Math.max(34, 20 + Math.max(...lane.cells.map(cell =>
+    cell.groups
+      ? total(groupSizes(cell.groups, columns, height)) + groupGap * (cell.groups.length - 1)
+      : cardRowsHeight(cell.count, columns, height)))));
 
-  const labelColumns = Math.max(1, Math.floor(width / 82));
-  const labelSizes = rowSizes(labelColumns, 27);
+  const labelColumns = Math.max(1, Math.floor(width / 86));
+  const labelSizes = rowSizes(labelColumns, 31);
   const labelsFit = width >= 62 && total(labelSizes) <= budget;
-  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 20));
-  const cardHeight = labelsFit ? 27 : 20;
+  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 30));
+  const cardHeight = labelsFit ? 31 : 28;
   const sizes = labelsFit ? labelSizes : rowSizes(columns, cardHeight);
   const clustered = total(sizes) > budget;
   const rowHeight = Math.max(34, Math.floor(budget / lanes.length));
+  const aspect = labelsFit ? 2 : 1;
 
   map.setAttribute('data-density', labelsFit ? 'titles' : 'markers');
   lanes.forEach((lane, i) => {
@@ -416,16 +500,30 @@ function fitMatrix() {
 
   lanes.forEach((lane, i) => {
     const height = Math.max(cardHeight, laneHeights[i] - 20);
-    const availableRows = Math.max(1, Math.floor(height / cardHeight));
-    const aspect = labelsFit ? 2 : 1;
-    for (const {stack, cluster, count} of lane.cells) {
-      if (!stack) continue;
-      const balancedColumns = Math.round(Math.sqrt(count * Math.max(1, width) / (height * aspect)));
-      const cellColumns = Math.min(count, columns, Math.max(Math.ceil(count / availableRows), balancedColumns));
-      stack.style.setProperty('--cell-columns', cellColumns);
-      if (cluster) {
-        stack.hidden = clustered && count > columns * availableRows;
-        cluster.hidden = !stack.hidden;
+    for (const cell of lane.cells) {
+      if (cell.stack) {
+        const fits = fitStack(cell.stack, cell.count, columns, width, height, cardHeight, aspect);
+        if (cell.cluster) {
+          cell.stack.hidden = clustered && !fits;
+          cell.cluster.hidden = !cell.stack.hidden;
+        }
+      } else if (cell.groups) {
+        const sizes = groupSizes(cell.groups, columns, cardHeight);
+        const gaps = groupGap * (sizes.length - 1);
+        const spare = height - total(sizes) - gaps;
+        const compact = spare < 0;
+        cell.container.hidden = compact && cell.groups.length * groupHeaderHeight + gaps > height;
+        cell.cluster.hidden = !cell.container.hidden;
+        cell.groups.forEach((g, index) => {
+          g.label.hidden = compact;
+          g.stack.hidden = compact;
+          g.summary.hidden = !compact;
+          g.element.style.setProperty('--list-height', (compact ? groupHeaderHeight : sizes[index]) + 'px');
+          if (!compact) {
+            const space = sizes[index] - groupHeaderHeight + spare / sizes.length;
+            fitStack(g.stack, g.count, columns, width, space, cardHeight, aspect);
+          }
+        });
       }
     }
   });
@@ -517,37 +615,30 @@ function render() {
     const cells = cols.map((col, j) => {
       const cell = node('div', 'matrix-cell' + (!numeric && mode === 'urgency' && j < 2 && i < 2 ? ' urgent' : ''));
       cell.setAttribute('role', 'cell');
-      const cards = group(row, col);
+      const cards = orderedCards(group(row, col));
       const badge = countNode('cell-count' + (cards.length ? '' : ' sr-only'), cards.length);
       cell.append(badge);
-      let stack, cluster;
+      const contents = {count: cards.length};
       if (cards.length) {
-        stack = node('div', 'cell-stack');
-        for (const card of cards) {
-          const slot = node('div', 'card-slot');
-          slot.append(cardButton(card, formatDate));
-          stack.append(slot);
+        if (groupByList) {
+          Object.assign(contents, listGroups(cards, formatDate));
+          cell.append(contents.container);
+        } else {
+          contents.stack = cardStack(cards, formatDate);
+          cell.append(contents.stack);
         }
-        cell.append(stack);
       }
-      if (cards.length > 1) {
-        cluster = node('button', 'task-cluster', String(cards.length));
-        cluster.type = 'button';
-        cluster.hidden = true;
+      if (cards.length > 1 || (cards.length && groupByList)) {
+        const cluster = clusterButton(cards, formatDate, 'task-cluster', String(cards.length));
         cluster.setAttribute('aria-label', count(cards.length, 'tarjeta', 'tarjetas') + ' · ' + tr(row) + ' · ' + tr(col));
-        cluster.setAttribute('aria-controls', 'card-detail');
-        cluster.setAttribute('aria-expanded', 'false');
-        cluster.addEventListener('click', event => {
-          showDetail(cluster, null, formatDate, true, cards);
-          if (event.detail === 0) $('detail-close').focus({preventScroll:true});
-        });
+        contents.cluster = cluster;
         cell.append(cluster);
       }
       lane.append(cell);
-      return {stack, cluster, count: cards.length};
+      return contents;
     });
     map.append(lane);
-    return {element: lane, cells, maxCards: Math.max(0, ...cells.map(cell => cell.count))};
+    return {element: lane, cells};
   });
   fitMatrix();
 }
@@ -625,6 +716,11 @@ async function load() {
 $('urgency').addEventListener('click', () => setMode('urgency'));
 $('effort').addEventListener('click', () => setMode('effort'));
 $('coordinate-x').addEventListener('click', () => setMode('coordinate'));
+$('group-lists').addEventListener('click', () => {
+  groupByList = !groupByList;
+  $('group-lists').setAttribute('aria-pressed', String(groupByList));
+  render();
+});
 $('labels-mode').addEventListener('click', () => setClassification(false));
 $('coordinates-mode').addEventListener('click', () => setClassification(true));
 for (const axis of ['row', 'column']) {

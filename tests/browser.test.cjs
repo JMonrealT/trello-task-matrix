@@ -113,6 +113,32 @@ async function serve(context, sdkBody) {
     assert.equal(positions.length,9);
     assert.ok(Math.max(...positions.map(point=>point.x)) - Math.min(...positions.map(point=>point.x)) > 0.25);
     assert.ok(Math.max(...positions.map(point=>point.y)) - Math.min(...positions.map(point=>point.y)) > 0.45);
+    await layout.evaluate(() => {
+      const fixture = (name, effort, list, due = null) => ({
+        id:name,name,idList:'l'+list,labels:[{name:M.priorities[0]},{name:M.efforts[effort]}],due,
+      });
+      cards = [
+        fixture('Pesada sin fecha',3,1), fixture('Intermedia sin fecha',1,0), fixture('Ligera sin fecha',0,0),
+        fixture('Ligera con fecha lejana',0,0,new Date(Date.now()+20*86400000).toISOString()),
+        fixture('Ligera vencida',0,1,new Date(Date.now()-86400000).toISOString()),
+      ];
+      render();
+    });
+    const namesIn = scope => scope.locator('.task').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
+    const effortCell = layout.locator('.matrix-cell').filter({hasText:'Intermedia sin fecha'});
+    assert.deepEqual(await namesIn(effortCell), ['Ligera sin fecha','Intermedia sin fecha','Pesada sin fecha']);
+    await layout.getByRole('button',{name:'Agrupar por lista'}).click();
+    const planning = effortCell.getByRole('group',{name:'Planificación',exact:true});
+    const projects = effortCell.getByRole('group',{name:'Proyectos',exact:true});
+    assert.deepEqual(await namesIn(planning), ['Ligera sin fecha','Intermedia sin fecha']);
+    assert.deepEqual(await namesIn(projects), ['Pesada sin fecha']);
+    await layout.getByRole('button',{name:'Esfuerzo',exact:true}).click();
+    const urgencyCell = layout.locator('.matrix-cell').filter({hasText:'Ligera vencida'});
+    assert.deepEqual(await namesIn(urgencyCell), ['Ligera vencida','Ligera con fecha lejana','Ligera sin fecha']);
+    await layout.getByRole('button',{name:'Agrupar por lista'}).click();
+    assert.equal(await layout.getByRole('button',{name:'Agrupar por lista'}).getAttribute('aria-pressed'),'false');
+    assert.equal(await urgencyCell.locator('.list-group').count(),0);
+    assert.deepEqual(await namesIn(urgencyCell), ['Ligera vencida','Ligera con fecha lejana','Ligera sin fecha']);
     await layout.close();
 
     const counts = async selector => (await page.locator(selector).allTextContents())
@@ -122,6 +148,7 @@ async function serve(context, sdkBody) {
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
     assert.ok(await markerSize(page, /Revisar informe/) > await markerSize(page, /Responder correo/));
+    assert.equal(await markerSize(page, /Preparar entrega técnica/),22);
     assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más esfuerzo');
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
     assert.equal(await page.locator('.matrix-head .matrix-heading').count(), 5);
@@ -222,7 +249,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=spread-cards', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=list-groups', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');

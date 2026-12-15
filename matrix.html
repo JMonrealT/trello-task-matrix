@@ -2,10 +2,10 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=spread-cards">
+<link rel="stylesheet" href="./matrix.css?v=list-groups">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=point-size" defer></script>
-<script src="./model.js?v=card-tab" defer></script><script src="./matrix.js?v=spread-cards" defer></script>
+<script src="./locale.js?v=list-groups" defer></script>
+<script src="./model.js?v=card-tab" defer></script><script src="./matrix.js?v=list-groups" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
@@ -25,6 +25,7 @@
         <div id="list-options"></div>
       </div>
     </details>
+    <button id="group-lists" type="button" aria-pressed="false" data-text>Agrupar por lista</button>
     <label class="search"><span class="sr-only" data-text>Buscar tarjetas</span><input id="search" type="search" placeholder="Buscar tarjeta"></label>
     <button id="refresh" class="refresh" type="button" data-text>Actualizar</button>
   </div>

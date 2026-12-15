@@ -6,7 +6,9 @@ Power-Up gratuito con código fuente público para organizar las tarjetas visibl
 
 Las tarjetas se distribuyen por el espacio disponible de su celda. Una tarjeta sola queda centrada. En una vista densa pueden verse como puntos. Si una celda contiene más tarjetas de las que caben, pulsa su grupo para desplegarlas. Pasa el puntero sobre una tarjeta para ver su ficha temporalmente. Al pulsar una tarjeta se fija su ficha y se abre el editor de Trello en otra pestaña. La matriz conserva sus opciones y puedes pulsar **Actualizar** al volver para ver los cambios.
 
-Con **Urgencia** en el eje horizontal, el punto crece con el esfuerzo, de **<1 h** a **>6 h**. Con **Esfuerzo** en el eje horizontal, crece con la urgencia del vencimiento. Un punto pequeño y hueco indica que falta el dato que determina el tamaño.
+Con **Urgencia** en el eje horizontal, el punto crece con el esfuerzo, de **<1 h** a **>6 h**, y en cada celda se muestran primero las tareas ligeras. Con **Esfuerzo** en el eje horizontal, el punto crece con la urgencia del vencimiento y las tarjetas más urgentes aparecen primero. Un punto pequeño y hueco indica que falta el dato que determina el tamaño. Las tarjetas sin estimación o sin fecha se sitúan al final en la vista correspondiente.
+
+Activa **Agrupar por lista** para reunir las tarjetas de cada lista en un recuadro con su nombre. Cada grupo conserva el orden que corresponde al eje. Si falta espacio, pulsa el nombre del grupo o el recuento de la celda para ver sus tarjetas.
 
 ### Etiquetas
 
