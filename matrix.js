@@ -26,6 +26,7 @@ let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
 let lanes = [], detail, hideTimer;
+let scatter = null, fitScatterToData = false;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);
@@ -58,6 +59,7 @@ function localize() {
   $('classification').setAttribute('aria-label', tr('Modo de clasificación'));
   $('search').placeholder = tr('Buscar tarjeta');
   $('matrix').setAttribute('aria-label', tr('Matriz de tareas'));
+  $('scatter-chart').setAttribute('aria-label', tr('Dispersión de tarjetas'));
   $('detail-close').setAttribute('aria-label', tr('Cerrar detalle'));
   if (!loaded) $('stats').textContent = tr('Cargando…');
 }
@@ -360,7 +362,7 @@ function showDetail(anchor, card, formatDate, pinned, group = null, groupName = 
     ]) fields.append(node('dt', '', tr(label)), node('dd', '', value));
     body.replaceChildren(fields);
   } else {
-    $('detail-title').textContent = groupName ?? tr('Tarjetas de esta celda');
+    $('detail-title').textContent = groupName ?? tr(mode === 'coordinate' ? 'Tarjetas en este punto' : 'Tarjetas de esta celda');
     const sections = groupByList && !groupName ? splitByList(group) : [{cards: group}];
     body.replaceChildren();
     for (const section of sections) {
@@ -469,6 +471,10 @@ function fitStack(stack, count, columns, width, height, cardHeight, aspect) {
 }
 
 function fitMatrix() {
+  if (scatter) {
+    drawScatter();
+    return;
+  }
   const stage = $('matrix-wrap');
   const map = $('matrix');
   if (!stage.clientHeight || !lanes.length || !lanes[0].cells.length) return;
@@ -530,6 +536,73 @@ function fitMatrix() {
   positionDetail();
 }
 
+function listColor(card) {
+  const hue = (217 + card.listIndex * 137.5) % 360;
+  return 'light-dark(hsl(' + hue + ' 64% 38%), hsl(' + hue + ' 80% 73%))';
+}
+
+function renderScatter(items, formatDate) {
+  lanes = [];
+  $('matrix').hidden = true;
+  $('coordinate-pages').hidden = true;
+  $('scatter-chart').hidden = false;
+  const valid = items.filter(card => card.coordinates);
+  const invalid = items.filter(card => !card.coordinates);
+  scatter = {valid, invalid, formatDate, width: 0, height: 0};
+  $('scatter-empty').hidden = Boolean(valid.length);
+  $('scatter-fit').disabled = !valid.length;
+  $('scatter-fit').setAttribute('aria-pressed', String(fitScatterToData));
+  const review = $('scatter-review');
+  review.hidden = !invalid.length;
+  review.textContent = tr('Sin código válido') + ' · ' + count(invalid.length, 'tarjeta', 'tarjetas');
+  const key = $('scatter-key');
+  key.hidden = !groupByList || !valid.length;
+  const entries = groupByList ? splitByList(valid).map(group => {
+    const item = node('span', 'scatter-key-item', group.name);
+    item.style.setProperty('--list-color', listColor(group.cards[0]));
+    return item;
+  }) : [];
+  key.replaceChildren(...entries);
+  drawScatter();
+}
+
+function drawScatter() {
+  const plane = $('scatter-plane');
+  const width = plane.clientWidth, height = plane.clientHeight;
+  if (!width || !height || (scatter.width === width && scatter.height === height)) return;
+  scatter.width = width;
+  scatter.height = height;
+  closeDetail();
+  const {marks, xTicks, yTicks} = MatrixScatter.project(scatter.valid, width, height, fitScatterToData);
+  const format = new Intl.NumberFormat(settings.lang, {maximumFractionDigits: 3, useGrouping: false});
+  const makeTick = (axis, tick) => {
+    const mark = node('div', 'scatter-tick scatter-tick-' + axis);
+    mark.style[axis === 'x' ? 'left' : 'bottom'] = (tick.position * 100) + '%';
+    mark.append(node('span', '', format.format(tick.value)));
+    return mark;
+  };
+  $('scatter-ticks').replaceChildren(
+    ...xTicks.map(tick => makeTick('x', tick)), ...yTicks.map(tick => makeTick('y', tick)),
+  );
+  const points = marks.map(mark => {
+    const {cards} = mark;
+    const control = cards.length === 1
+      ? cardButton(cards[0], scatter.formatDate)
+      : clusterButton(cards, scatter.formatDate, 'task-cluster', String(cards.length));
+    if (cards.length > 1) {
+      control.hidden = false;
+      control.setAttribute('aria-label', count(cards.length, 'tarjeta', 'tarjetas') + ' · ' + tr('Tarjetas en este punto'));
+    }
+    if (groupByList && cards.every(card => card.listId === cards[0].listId)) {
+      control.style.setProperty('--list-color', listColor(cards[0]));
+    }
+    control.style.left = (mark.x * 100) + '%';
+    control.style.bottom = (mark.y * 100) + '%';
+    return control;
+  });
+  $('scatter-points').replaceChildren(...points);
+}
+
 function render() {
   if (!loaded) return;
   const summary = selection.size === lists.length ? tr('Todas las listas') : count(selection.size, 'lista', 'listas');
@@ -553,7 +626,7 @@ function render() {
     [items.length, items.length === 1 ? 'tarjeta' : 'tarjetas'],
   ];
   if (numeric) {
-    totals.push([items.filter(card => !card.coordinates).length, 'Sin código válido']);
+    if (mode !== 'coordinate') totals.push([items.filter(card => !card.coordinates).length, 'Sin código válido']);
   } else {
     totals.push(
       [items.filter(card => card.priority === M.priorities[0]).length, 'prioritarias'],
@@ -569,18 +642,26 @@ function render() {
   }
   if (markerEncodings[mode]) stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
 
+  closeDetail();
+  const formatDate = new Intl.DateTimeFormat(settings.lang, {
+    timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric',
+  });
+  if (mode === 'coordinate') {
+    renderScatter(items, formatDate);
+    return;
+  }
+
+  scatter = null;
+  $('scatter-chart').hidden = true;
   const grid = numeric ? M.coordinateMatrix(items, mode) : M.matrix(items, mode);
   const rows = numeric ? pageOf(grid.rows, 'row') : grid.rows;
   const cols = numeric ? pageOf(grid.cols, 'column') : grid.cols;
   $('coordinate-pages').hidden = !numeric || (grid.rows.length <= pageSize.row && grid.cols.length <= pageSize.column);
-  closeDetail();
   const map = $('matrix');
+  map.hidden = false;
   map.replaceChildren();
   map.className = 'matrix';
   map.style.setProperty('--columns', Math.max(1, cols.length));
-  const formatDate = new Intl.DateTimeFormat(settings.lang, {
-    timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric',
-  });
   const group = (row, col) => grid.groups.get(row + '|' + col) ?? [];
   const countNode = (className, total) => {
     const badge = node('span', className, String(total));
@@ -716,6 +797,15 @@ async function load() {
 $('urgency').addEventListener('click', () => setMode('urgency'));
 $('effort').addEventListener('click', () => setMode('effort'));
 $('coordinate-x').addEventListener('click', () => setMode('coordinate'));
+$('scatter-fit').addEventListener('click', () => {
+  fitScatterToData = !fitScatterToData;
+  render();
+});
+$('scatter-review').addEventListener('click', event => {
+  if (!scatter?.invalid.length) return;
+  showDetail($('scatter-review'), null, scatter.formatDate, true, scatter.invalid, tr('Sin código válido'));
+  if (event.detail === 0) $('detail-close').focus({preventScroll: true});
+});
 $('group-lists').addEventListener('click', () => {
   groupByList = !groupByList;
   $('group-lists').setAttribute('aria-pressed', String(groupByList));

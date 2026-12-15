@@ -85,3 +85,27 @@ main>:not(.matrix-wrap){flex-shrink:0}
   .row-label{padding-inline:2px}
   .row-label .dot{display:none}
 }
+
+.scatter-chart{height:100%;min-height:220px;display:flex;flex-direction:column;--guide:color-mix(in srgb,var(--border) 72%,transparent)}
+.scatter-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.scatter-toolbar button{padding:5px 9px;font-size:12px}
+#scatter-fit[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--soft)}
+.scatter-key{display:flex;flex-wrap:wrap;gap:3px 14px;max-height:54px;overflow:auto;padding:5px 0;font-size:11px;color:var(--muted)}
+.scatter-key-item{display:flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere}
+.scatter-key-item::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--list-color)}
+.scatter-plane{position:relative;flex:1;min-height:150px;margin:10px 24px 28px 45px;border-left:1px solid var(--border);border-bottom:1px solid var(--border)}
+.scatter-ticks,.scatter-points{position:absolute;inset:0}
+.scatter-ticks{pointer-events:none}
+.scatter-tick{position:absolute;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+.scatter-tick-x{top:0;bottom:0;border-left:1px dashed var(--guide)}
+.scatter-tick-y{left:0;right:0;border-top:1px dashed var(--guide)}
+.scatter-tick-x>span{position:absolute;top:calc(100% + 6px);transform:translateX(-50%)}
+.scatter-tick-y>span{position:absolute;right:calc(100% + 16px);transform:translateY(-50%)}
+.scatter-axis-name{position:absolute;color:var(--muted);font-size:11px;font-weight:650}
+.scatter-axis-y{left:-39px;top:-8px}
+.scatter-axis-x{right:-19px;bottom:-22px}
+.scatter-points>.task,.scatter-points>.task-cluster{position:absolute;transform:translate(-50%,50%);width:24px;height:24px;min-width:0;max-width:none;display:grid;place-items:center;padding:0;border:1px solid var(--border);border-radius:50%;margin:0}
+.scatter-points>.task::before{width:9px;height:9px;background:var(--list-color,var(--card-color,var(--accent)))}
+.scatter-points>.task-cluster{color:var(--accent);border-color:var(--accent);font-size:10px}
+.scatter-points .task-name{display:none}
+.scatter-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--muted);pointer-events:none}

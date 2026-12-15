@@ -81,11 +81,11 @@
     if (mode!=='effort') return [...urgency];
     return items.some(card=>card.effort===invalidEffort) ? [...efforts,invalidEffort] : [...efforts];
   }
-  function coordinateMatrix(items, mode='coordinate') {
+  function coordinateMatrix(items, mode) {
     const groups = new Map(), rowTotals = new Map(), columnTotals = new Map();
     for (const card of items) {
       const y = card.coordinates?.y ?? invalidCoordinates;
-      const x = mode==='coordinate' ? card.coordinates?.x ?? invalidCoordinates : card[mode];
+      const x = card[mode];
       const key = y+'|'+x;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(card);
@@ -93,11 +93,8 @@
       columnTotals.set(x, (columnTotals.get(x) ?? 0)+1);
     }
     const rows = [...rowTotals.keys()].filter(value => value !== invalidCoordinates).sort((a,b) => compareDecimals(b,a));
-    const cols = mode==='coordinate'
-      ? [...columnTotals.keys()].filter(value => value !== invalidCoordinates).sort(compareDecimals)
-      : categoryColumns(items,mode);
+    const cols = categoryColumns(items,mode);
     if (rowTotals.has(invalidCoordinates)) rows.push(invalidCoordinates);
-    if (mode==='coordinate' && columnTotals.has(invalidCoordinates)) cols.push(invalidCoordinates);
     for (const cell of groups.values()) cell.sort(sortTasks);
     return {rows,cols,groups,rowTotals,columnTotals};
   }

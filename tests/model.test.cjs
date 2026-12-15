@@ -43,13 +43,19 @@ for (const [title, expected] of [
  ['Llega tarde (8,120)', null],
  ['(-1,5) Negativo', null],
 ]) assert.deepEqual(M.coordinates(title), expected);
-const coordinateItems = ['(8.5,120.25) A', '(8.50,120.250) B', '(8.500000000000000001,3) C', 'Revisar'];
-const grid = M.coordinateMatrix(coordinateItems.map(name=>({name,coordinates:M.coordinates(name)})));
-assert.deepEqual(grid.rows, ['8.500000000000000001','8.5',M.invalidCoordinates]);
-assert.deepEqual(grid.cols, ['3','120.25',M.invalidCoordinates]);
-assert.equal(grid.groups.get('8.5|120.25').length,2);
-assert.equal(grid.rowTotals.get('8.5'),2);
-assert.equal(grid.columnTotals.get('120.25'),2);
+const scatter = require('../scatter.js');
+const points = ['(8.5,120.25) A', '(8.50,120.250) B', '(8.5,130.25) C', '(0,999) D']
+ .map(name=>({name,coordinates:M.coordinates(name)}));
+const projected = scatter.project(points,999,180,false);
+assert.equal(projected.marks.length,2);
+assert.deepEqual(projected.marks[0],{x:120.25/999,y:8.5/9,cards:points.slice(0,3)});
+assert.deepEqual(projected.marks[1],{x:1,y:0,cards:[points[3]]});
+const separated = scatter.project(points,3000,180,false);
+assert.equal(separated.marks.length,3);
+assert.equal(separated.marks.flatMap(mark=>mark.cards).length,points.length);
+const fitted = scatter.project([points[0],points[2]],400,180,true);
+assert.ok(fitted.marks[1].x-fitted.marks[0].x>0.5);
+assert.deepEqual(scatter.project([],400,180,true).marks,[]);
 const classified = [
  {name:'(8.5,120.25) A',urgency:'Vencidas',effort:M.efforts[0]},
  {name:'(8.5,120.25) B',urgency:'Hoy',effort:M.efforts[1]},

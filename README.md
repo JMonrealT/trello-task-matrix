@@ -23,11 +23,11 @@ La prioridad ocupa el eje vertical. Puedes alternar el eje horizontal entre urge
 
 ### Código en título
 
-Escribe un código \`(Y,X)\` al principio del título de la tarjeta, por ejemplo \`(8.5,120.25) Preparar informe\`. **Y** va de **0 a 9** y se ordena de mayor a menor, de arriba abajo. **X** va de **0 a 999** y se ordena de menor a mayor, de izquierda a derecha. Usa coma para separar las coordenadas y punto para los decimales. Se conserva la precisión decimal y los ceros finales no cambian la posición, así que \`8.5\` y \`8.50\` ocupan la misma fila. Las tarjetas sin prefijo o con coordenadas fuera de rango aparecen en **Sin código válido**.
+Escribe un código `(Y,X)` al principio del título de la tarjeta, por ejemplo `(8.5,120.25) Preparar informe`. **Y** va de **0 a 9**, con los valores mayores arriba. **X** va de **0 a 999** y aumenta hacia la derecha. Usa coma para separar las coordenadas y punto para los decimales. Los ceros finales no cambian la posición.
 
-Elige **Coordenada X**, **Urgencia** o **Esfuerzo** en el selector horizontal. Por ejemplo, `(8.5,120.25) Preparar informe` siempre queda en la fila **8.5**. Aparece en la columna **120.25** si eliges Coordenada X, en la categoría de su vencimiento si eliges Urgencia o en la categoría de su etiqueta de esfuerzo si eliges Esfuerzo. El código completo sigue siendo necesario para asignar la fila. Si no es válido, Urgencia y Esfuerzo todavía muestran la tarjeta en la columna que le corresponde, dentro de la fila **Sin código válido**.
+Con **Coordenada X** se muestra un gráfico de dispersión. Los puntos se colocan proporcionalmente a sus coordenadas y la vista incluye todas las tarjetas filtradas con un código válido. Pulsa **Ajustar a los datos** para acercar la escala al área ocupada por los puntos. Si varios quedan demasiado cerca, un contador da acceso a sus tarjetas. Con **Agrupar por lista**, los colores y la leyenda identifican las listas manteniendo las posiciones. Las tarjetas sin coordenadas válidas se pueden abrir desde **Sin código válido**.
 
-La matriz muestra las coordenadas que aparecen en las tarjetas filtradas. Si hay muchas, puedes recorrer las filas y columnas por separado. Sus recuentos abarcan todas las tarjetas filtradas, incluidas las que quedan fuera de la página visible.
+Si eliges **Urgencia** o **Esfuerzo**, se conserva la coordenada Y como fila y las columnas pasan a ser categorías. Las tarjetas sin prefijo válido aparecen en la fila **Sin código válido**, en la categoría que corresponda. Si hay muchas filas, puedes recorrerlas por páginas.
 
 ## Instalación privada
 

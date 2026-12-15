@@ -10,6 +10,9 @@ const MatrixLocale = (() => {
     'Agrupar por lista': 'Group by list',
     'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código en título': 'Title code',
     'Coordenada X': 'X coordinate', 'Coordenadas del título': 'Title coordinates',
+    'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data',
+    'No hay tarjetas con coordenadas válidas.': 'No cards have valid coordinates.',
+    'Tarjetas en este punto': 'Cards at this point',
     'Y del título × urgencia': 'Title Y × urgency', 'Y del título × esfuerzo': 'Title Y × effort',
     'Sin código válido': 'No valid code',
     'Usa (Y,X) al principio del título. Y va de 0 a 9 y X de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe':

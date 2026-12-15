@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const site = 'http://trello-matrix.test';
-const files = new Set(['index.html', 'matrix.html', 'matrix.css', 'locale.js', 'connector.js', 'model.js', 'matrix.js', 'trello-auth.html', 'trello-auth.js']);
+const files = new Set(['index.html', 'matrix.html', 'matrix.css', 'locale.js', 'connector.js', 'model.js', 'scatter.js', 'matrix.js', 'trello-auth.html', 'trello-auth.js']);
 const listId = n => String(n).padStart(24, '0');
 const publicKey = 'a'.repeat(32);
 const apiRequests = [];
@@ -188,12 +188,31 @@ async function serve(context, sdkBody) {
     await page.getByRole('button', {name: 'Todas', exact: true}).click();
     await page.getByRole('button', {name: 'Código en título'}).click();
     assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('.task').count(), 10);
-    assert.equal(await markerSize(page, /Preparar entrega técnica/), await markerSize(page, /Comparar presupuestos/));
-    assert.equal(await page.locator('.matrix-cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
-    for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
-    assert.match(await page.locator('.row-label').first().innerText(), /^9/);
-    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^0/);
+    await page.locator('#scatter-chart').waitFor();
+    assert.equal(await page.locator('#matrix').isVisible(), false);
+    assert.equal(await page.locator('#coordinate-pages').isVisible(), false);
+    const point = page.getByRole('button',{name:/Preparar entrega técnica/});
+    const ratios = () => point.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const plane = node.closest('.scatter-plane').getBoundingClientRect();
+      return {x:(box.x + box.width/2 - plane.x)/plane.width, y:(plane.bottom - box.y - box.height/2)/plane.height};
+    });
+    const fullScale = await ratios();
+    assert.ok(Math.abs(fullScale.x - 400/999) < 0.01 && Math.abs(fullScale.y - 1) < 0.01);
+    const overlap = page.getByRole('button',{name:/^2 tarjetas · Tarjetas en este punto$/});
+    await overlap.click();
+    assert.equal(await page.locator('.detail-list .detail-choice').count(), 2);
+    await page.keyboard.press('Escape');
+    await page.locator('#scatter-review').click();
+    assert.equal(await page.locator('.detail-list .detail-choice').textContent(), 'Valorar un curso');
+    await page.keyboard.press('Escape');
+    const fitScale = page.getByRole('button',{name:'Ajustar a los datos'});
+    await fitScale.click();
+    assert.ok((await ratios()).x > fullScale.x);
+    await fitScale.click();
+    await page.getByRole('button',{name:'Agrupar por lista'}).click();
+    assert.ok(await page.locator('.scatter-key-item').count()>1);
+    await page.getByRole('button',{name:'Agrupar por lista'}).click();
     await page.getByRole('button', {name: 'Urgencia'}).click();
     assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × urgencia');
     assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^Vencidas/);
@@ -208,7 +227,24 @@ async function serve(context, sdkBody) {
     assert.match(await reportRow.locator('.matrix-cell').nth(2).innerText(), /Revisar informe/);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     await page.getByRole('button', {name: 'Coordenada X'}).click();
-    assert.equal(await page.locator('.matrix-cell').filter({hasText: /Revisar informe/}).locator('.task').count(), 2);
+    await overlap.waitFor();
+    const scatterDense = await demo.newPage();
+    await scatterDense.goto(site + '/matrix.html?demo=1');
+    await scatterDense.locator('.task').first().waitFor();
+    await scatterDense.evaluate(() => {
+      const sample = cards[0];
+      cards = Array.from({length:80}, (_, i) => ({
+        ...sample, id:'plot'+i, name:'('+(i/10)+','+(i*11.5)+') Punto '+i,
+      }));
+      render();
+    });
+    await scatterDense.getByRole('button', {name:'Código en título'}).click();
+    await scatterDense.locator('#scatter-points > *').first().waitFor();
+    const totalMarks = await scatterDense.locator('#scatter-points > *').evaluateAll(nodes =>
+      nodes.reduce((sum,node)=>sum+(node.classList.contains('task') ? 1 : Number(node.textContent)),0));
+    assert.equal(totalMarks,80);
+    assert.equal(await scatterDense.locator('#coordinate-pages').isVisible(),false);
+    await scatterDense.close();
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).isVisible(), false);
@@ -235,6 +271,8 @@ async function serve(context, sdkBody) {
     if (process.env.MATRIX_SCREENSHOT) {
       await page.goto(site + '/matrix.html?demo=1');
       await page.locator('.task').first().waitFor();
+      await page.getByRole('button', {name: 'Código en título'}).click();
+      await page.locator('#scatter-points .task').first().waitFor();
       await page.screenshot({path: process.env.MATRIX_SCREENSHOT, fullPage: true});
     }
 
@@ -249,7 +287,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=list-groups', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=scatter', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
