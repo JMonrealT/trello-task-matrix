@@ -11,6 +11,7 @@ const validKey = value => /^[a-f0-9]{32}$/i.test(value ?? '');
 const cardFields = 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos';
 const cardPageSize = 1000;
 const categories = [...M.priorities, ...M.efforts];
+const timeZone = 'Europe/Madrid';
 const initialLanguage = MatrixLocale.language(query.get('lang') || navigator.language);
 const staticText = [...document.querySelectorAll('[data-text]')].map(element => [element, element.textContent]);
 const shortEffort = ['<1 h', '1–2 h', '2–6 h', '>6 h', M.invalidEffort];
@@ -22,6 +23,7 @@ const markerEncodings = {
 let t, lists = [], cards = [], selection = new Set(), mode = 'urgency', loaded = false;
 let apiKey = '', restApi;
 let settings = readSettings();
+let compactDateFormat;
 let defaultListColors = new Map();
 let numeric = false, groupByList = false;
 let labelAxis = 'urgency', titleAxis = 'coordinate';
@@ -75,6 +77,9 @@ function listColor(id) {
 
 function localize() {
   document.documentElement.lang = settings.lang;
+  compactDateFormat = new Intl.DateTimeFormat(settings.lang, {
+    timeZone, day: 'numeric', month: 'numeric',
+  });
   document.title = tr('Matriz de tareas');
   for (const [element, text] of staticText) element.textContent = tr(text);
   $('axis').setAttribute('aria-label', tr('Eje horizontal'));
@@ -441,6 +446,13 @@ function cardButton(card, formatDate) {
     const size = encoding.sizes[encoding.categories.indexOf(category)];
     button.style.setProperty('--marker-size', (size ?? 5) + 'px');
     if (!size || category === 'Sin fecha') button.setAttribute('data-marker-unclassified', '');
+    const due = Date.parse(card.due);
+    if (Number.isFinite(due)) {
+      const deadline = node('time', 'task-deadline', compactDateFormat.format(due));
+      deadline.setAttribute('datetime', new Date(due).toISOString());
+      button.setAttribute('aria-description', tr('Vencimiento') + ': ' + formatDate.format(due));
+      button.append(deadline);
+    }
   }
   button.append(node('span', 'task-name', M.compactTitle(card.name)));
   button.addEventListener('pointerenter', event => {
@@ -531,10 +543,10 @@ function fitMatrix() {
       ? total(groupSizes(cell.groups, columns, height)) + groupGap * (cell.groups.length - 1)
       : cardRowsHeight(cell.count, columns, height)))));
 
-  const labelColumns = Math.max(1, Math.floor(width / 86));
+  const labelColumns = Math.max(1, Math.floor(width / 110));
   const labelSizes = rowSizes(labelColumns, 31);
-  const labelsFit = width >= 62 && total(labelSizes) <= budget;
-  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 30));
+  const labelsFit = width >= 92 && total(labelSizes) <= budget;
+  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 35));
   const cardHeight = labelsFit ? 31 : 28;
   const sizes = labelsFit ? labelSizes : rowSizes(columns, cardHeight);
   // Grouped rows can grow inside the scrollable matrix to keep their cards visible.
@@ -705,7 +717,7 @@ function render() {
 
   closeDetail();
   const formatDate = new Intl.DateTimeFormat(settings.lang, {
-    timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric',
+    timeZone, day: 'numeric', month: 'short', year: 'numeric',
   });
   if (mode === 'coordinate') {
     renderScatter(items, formatDate);

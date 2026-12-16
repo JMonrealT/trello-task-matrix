@@ -56,7 +56,7 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .matrix-cell.urgent{background:color-mix(in srgb,var(--red) 5%,transparent);border-radius:0 0 6px 6px}
 .cell-count{text-align:right;margin:0 1px 3px;line-height:12px}
 .cell-stack{display:flex;flex:1;flex-wrap:wrap;justify-content:space-evenly;align-content:space-evenly;gap:3px;min-height:0}
-.card-slot{display:grid;place-items:center;min-width:0;flex:0 0 max(0px,calc(100% / var(--cell-columns,1) - 5px))}
+.card-slot{display:grid;place-items:center;min-width:0;flex:0 0 max(0px,calc(100% / var(--cell-columns,1) - 5px));container-type:inline-size}
 .card-slot>.task{width:min(88%,180px)}
 .task,.task-cluster{min-width:0;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);text-align:left;white-space:nowrap;box-shadow:0 1px 3px #172b4d14;font-size:11px;font-weight:600}
 .task{display:flex;align-items:center;gap:4px;color:inherit;text-decoration:none;border-inline-start:3px solid var(--list-color,var(--card-color,var(--accent)))}
@@ -68,8 +68,16 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .task[data-priority="0"]{--card-color:var(--red)}.task[data-priority="1"]{--card-color:var(--orange)}.task[data-priority="2"]{--card-color:var(--yellow)}.task[data-priority="3"]{--card-color:var(--green)}
 .task:hover,.task[aria-expanded=true],.task-cluster:hover{border-color:var(--accent);background:var(--soft)}
 .task-name{display:block;text-overflow:ellipsis;overflow:hidden}
+.task-deadline{flex:none;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums;line-height:1}
 .matrix[data-density="markers"] .task{height:25px;width:100%;max-width:27px;padding:0;display:grid;place-items:center;border:1px solid var(--border);border-radius:6px}
 .matrix[data-density="markers"] .task-name{display:none}
+.matrix[data-density="markers"] .task:has(.task-deadline){display:flex;flex-direction:column;justify-content:center;gap:1px;max-width:57px}
+.matrix[data-density="markers"] .task-deadline{font-size:9px}
+.matrix[data-density="markers"] .task:has(.task-deadline)::before{width:calc(var(--marker-size,6px) * .58);height:calc(var(--marker-size,6px) * .58)}
+@container (min-width:54px){
+  .matrix[data-density="markers"] .task:has(.task-deadline){flex-direction:row;gap:2px}
+  .matrix[data-density="markers"] .task:has(.task-deadline)::before{width:var(--marker-size,6px);height:var(--marker-size,6px)}
+}
 .task-cluster{height:19px;max-width:100%;margin:auto;padding:0 4px;text-align:center;color:var(--accent)}
 .list-groups{display:flex;flex:1;flex-direction:column;gap:4px;min-height:0}
 .list-group{display:flex;flex:1 0 var(--list-height,24px);flex-direction:column;min-height:0;min-width:0;border:1px solid color-mix(in srgb,var(--list-color) 45%,var(--border));border-radius:8px;background:color-mix(in srgb,var(--list-color) 9%,var(--bg));box-shadow:inset 2px 0 var(--list-color);padding:2px 3px}

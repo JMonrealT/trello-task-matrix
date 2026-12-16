@@ -307,6 +307,18 @@ async function serve(context, sdkBody) {
     assert.equal(await mobile.locator('.task:visible').count(), 10);
     assert.equal(await mobile.locator('#matrix').getAttribute('data-density'),'markers');
     assert.ok(await markerSize(mobile, /Preparar entrega técnica/) > await markerSize(mobile, /Responder correo/));
+    const datedCard = mobile.getByRole('button',{name:/Preparar entrega técnica/});
+    const due = await datedCard.locator('.task-deadline').getAttribute('datetime');
+    const compactDate = new Intl.DateTimeFormat('es', {
+      timeZone:'Europe/Madrid', day:'numeric', month:'numeric',
+    }).format(new Date(due));
+    assert.equal(await datedCard.locator('.task-deadline').textContent(), compactDate);
+    assert.equal(await mobile.getByRole('button',{name:/Comparar presupuestos/}).locator('.task-deadline').count(), 0);
+    assert.ok(await datedCard.locator('.task-deadline').evaluate(date => {
+      const box = date.getBoundingClientRect();
+      const card = date.closest('.task').getBoundingClientRect();
+      return box.width > 0 && box.left >= card.left && box.right <= card.right && box.bottom <= card.bottom;
+    }));
     await mobile.evaluate(() => {
       const sample = cards[0];
       cards = cards.concat(Array.from({length:72}, (_, i) => ({...sample,id:'extra'+i,name:'Tarjeta ficticia '+i})));
