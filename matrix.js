@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const demo = query.get('demo') === '1';
 const settingsKey = 'matrixSettings';
+const demoColorsKey = 'trello-task-matrix-demo-list-colors';
 const apiKeyStorage = 'trello-task-matrix-public-api-key';
 const validKey = value => /^[a-f0-9]{32}$/i.test(value ?? '');
 const cardFields = 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos';
@@ -20,7 +21,8 @@ const markerEncodings = {
 
 let t, lists = [], cards = [], selection = new Set(), mode = 'urgency', loaded = false;
 let apiKey = '', restApi;
-let settings = { lang: initialLanguage, labels: {}, hidden: [] };
+let settings = readSettings();
+let defaultListColors = new Map();
 let numeric = false, groupByList = false;
 let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
@@ -44,11 +46,31 @@ function readSettings(saved) {
     const label = saved?.labels?.[category];
     if (typeof label === 'string' && label.trim()) labels[category] = label.trim();
   }
+  const listColors = Object.fromEntries(Object.entries(saved?.listColors ?? {})
+    .filter(([, color]) => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)));
   return {
     lang: ['es', 'en'].includes(saved?.lang) ? saved.lang : initialLanguage,
     labels,
     hidden: Array.isArray(saved?.hidden) ? saved.hidden.filter(name => typeof name === 'string' && name.trim()) : [],
+    listColors,
   };
+}
+
+function defaultListColor(index) {
+  // Convert the HSL palette to hex for native color inputs.
+  const hue = ((217 + index * 137.5) % 360) / 30;
+  const lightness = 0.43;
+  const amplitude = 0.67 * lightness;
+  const channel = offset => {
+    const position = (offset + hue) % 12;
+    const value = lightness - amplitude * Math.max(-1, Math.min(position - 3, 9 - position, 1));
+    return Math.round(value * 255).toString(16).padStart(2, '0');
+  };
+  return '#' + [0, 8, 4].map(channel).join('');
+}
+
+function listColor(id) {
+  return settings.listColors[id] ?? defaultListColors.get(id);
 }
 
 function localize() {
@@ -80,19 +102,40 @@ function updateSettingsForm() {
   $('settings').hidden = false;
 }
 
+function updateListColorFields() {
+  $('list-color-settings').hidden = !lists.length;
+  const fields = lists.map(list => {
+    const label = node('label');
+    const input = node('input');
+    input.type = 'color';
+    input.name = list.id;
+    input.value = listColor(list.id);
+    label.append(node('span', '', list.name), input);
+    return label;
+  });
+  $('list-color-options').replaceChildren(...fields);
+}
+
 async function saveSettings(event) {
   event.preventDefault();
   if ($('refresh').disabled) return;
   const button = $('save-settings');
   button.disabled = true;
+  const listColors = {...settings.listColors};
+  for (const input of $('list-color-options').querySelectorAll('input')) {
+    if (input.value === defaultListColors.get(input.name)) delete listColors[input.name];
+    else listColors[input.name] = input.value;
+  }
   settings = readSettings({
     lang: $('language').value,
     labels: Object.fromEntries([...$('label-options').querySelectorAll('input')].map((input, i) => [categories[i], input.value])),
     hidden: $('hidden-lists').value.split('\n'),
+    listColors,
   });
   localize();
   try {
-    if (!demo) await t.set('board', 'private', settingsKey, settings);
+    if (demo) localStorage.setItem(demoColorsKey, JSON.stringify(settings.listColors));
+    else await t.set('board', 'private', settingsKey, settings);
     $('settings-status').textContent = tr('Configuración guardada.');
   } catch {
     $('settings-status').textContent = tr('En esta sesión se aplicarán los cambios, pero Trello no los ha guardado.');
@@ -331,7 +374,7 @@ function orderedCards(cards) {
 function splitByList(cards) {
   const groups = new Map();
   for (const card of cards) {
-    if (!groups.has(card.listId)) groups.set(card.listId, {name: card.list, cards: []});
+    if (!groups.has(card.listId)) groups.set(card.listId, {id: card.listId, name: card.list, cards: []});
     groups.get(card.listId).cards.push(card);
   }
   return [...groups.values()];
@@ -438,10 +481,11 @@ function clusterButton(cards, formatDate) {
 
 function listGroups(cards, formatDate) {
   const container = node('div', 'list-groups');
-  const groups = splitByList(cards).map(({name, cards}) => {
+  const groups = splitByList(cards).map(({id, name, cards}) => {
     const element = node('div', 'list-group');
     element.setAttribute('role', 'group');
     element.setAttribute('aria-label', name);
+    element.style.setProperty('--list-color', listColor(id));
     const title = name + ' · ' + cards.length;
     const label = node('span', 'list-group-label', title);
     label.title = name;
@@ -528,11 +572,6 @@ function fitMatrix() {
   positionDetail();
 }
 
-function listColor(card) {
-  const hue = (217 + card.listIndex * 137.5) % 360;
-  return 'light-dark(hsl(' + hue + ' 64% 38%), hsl(' + hue + ' 80% 73%))';
-}
-
 function renderScatter(items, formatDate) {
   lanes = [];
   $('matrix').hidden = true;
@@ -551,7 +590,7 @@ function renderScatter(items, formatDate) {
   key.hidden = !groupByList || !valid.length;
   const entries = groupByList ? splitByList(valid).map(group => {
     const item = node('span', 'scatter-key-item', group.name);
-    item.style.setProperty('--list-color', listColor(group.cards[0]));
+    item.style.setProperty('--list-color', listColor(group.id));
     return item;
   }) : [];
   key.replaceChildren(...entries);
@@ -578,7 +617,7 @@ function drawScatter() {
   );
   const scatterCard = card => {
     const control = cardButton(card, scatter.formatDate);
-    if (groupByList) control.style.setProperty('--list-color', listColor(card));
+    if (groupByList) control.style.setProperty('--list-color', listColor(card.listId));
     return control;
   };
   const points = marks.map(({x, y, cards}) => {
@@ -752,9 +791,16 @@ async function load() {
   button.disabled = true;
   $('notice').hidden = true;
   try {
-    let active, boardCards;
+    let active, boardLists, boardCards;
     if (demo) {
-      const [boardLists, demoCards] = demoData();
+      if (!loaded) {
+        try {
+          const listColors = JSON.parse(localStorage.getItem(demoColorsKey));
+          settings = readSettings({...settings, listColors});
+        } catch { /* The demo can run without browser storage. */ }
+      }
+      const [demoLists, demoCards] = demoData();
+      boardLists = demoLists;
       active = M.activeLists(boardLists, settings.hidden);
       const allowed = new Set(active.map(list => list.id));
       boardCards = demoCards.filter(card => allowed.has(card.idList));
@@ -777,7 +823,7 @@ async function load() {
           }
         }
       }
-      const boardLists = await t.lists('id', 'name');
+      boardLists = await t.lists('id', 'name');
       if (!Array.isArray(boardLists) || boardLists.some(list => typeof list?.name !== 'string')) {
         throw new Error('Missing Trello list metadata');
       }
@@ -799,8 +845,10 @@ async function load() {
       ? new Set([...allowed].filter(id => selection.has(id)))
       : new Set(allowed);
     lists = active;
+    defaultListColors = new Map(M.activeLists(boardLists).map((list, index) => [list.id, defaultListColor(index)]));
     cards = boardCards;
     if (!loaded) updateSettingsForm();
+    updateListColorFields();
     loaded = true;
     updateLists();
     render();

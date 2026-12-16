@@ -2,11 +2,11 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=toolbar-settings">
+<link rel="stylesheet" href="./matrix.css?v=list-colors">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=log-scatter" defer></script>
+<script src="./locale.js?v=list-colors" defer></script>
 <script src="./model.js?v=hide-empty-undated" defer></script>
-<script src="./scatter.js?v=log-scatter" defer></script><script src="./matrix.js?v=grouped-markers" defer></script>
+<script src="./scatter.js?v=log-scatter" defer></script><script src="./matrix.js?v=list-colors" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
@@ -36,6 +36,10 @@
           <label><span id="language-label" data-text>Idioma</span>
             <select id="language" aria-labelledby="language-label"><option value="es">Español</option><option value="en">English</option></select>
           </label>
+          <fieldset id="list-color-settings" hidden>
+            <legend data-text>Colores por lista</legend>
+            <div id="list-color-options"></div>
+          </fieldset>
           <fieldset><legend data-text>Etiquetas de Trello</legend>
             <p data-text>Deja un campo vacío para usar las etiquetas predeterminadas.</p>
             <div id="label-options"></div>

@@ -7,7 +7,7 @@ class Element {
  setAttribute(k,v){this.attributes[k]=v}
  contains(){return false}
 }
-const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','classification','labels-mode','coordinates-mode','coordinate-help','coordinate-x','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range','trello-access','trello-key-form','trello-authorize','trello-replace-key','detail-open','detail-close','card-detail','group-lists','matrix-wrap','scatter-chart','scatter-fit','scatter-review'].map(x=>[x,new Element('div')]));
+const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','list-color-settings','list-color-options','classification','labels-mode','coordinates-mode','coordinate-help','coordinate-x','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range','trello-access','trello-key-form','trello-authorize','trello-replace-key','detail-open','detail-close','card-detail','group-lists','matrix-wrap','scatter-chart','scatter-fit','scatter-review'].map(x=>[x,new Element('div')]));
 const doc={documentElement:{},getElementById:id=>elements[id],createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text}),addEventListener(){},querySelector(){return {open:false}},querySelectorAll(){return []}};
 let opened,modalClosed=false;
 const listId = n => String(n).padStart(24, '0');

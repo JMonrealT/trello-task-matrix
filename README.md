@@ -8,7 +8,7 @@ Las tarjetas se distribuyen por el espacio disponible de su celda. Una tarjeta s
 
 Con **Urgencia** en el eje horizontal, el punto crece con el esfuerzo, de **<1 h** a **>6 h**, y en cada celda se muestran primero las tareas ligeras. Con **Esfuerzo** en el eje horizontal, el punto crece con la urgencia del vencimiento y las tarjetas más urgentes aparecen primero. Un punto pequeño y hueco indica que falta el dato que determina el tamaño. Las tarjetas sin estimación o sin fecha se sitúan al final en la vista correspondiente.
 
-Activa **Agrupar por lista** para reunir las tarjetas de cada lista en un recuadro con su nombre. Cada grupo conserva el orden que corresponde al eje. Si falta espacio, las filas crecen y puedes desplazarte por la matriz para ver todos los puntos.
+Activa **Agrupar por lista** para reunir las tarjetas de cada lista en un recuadro con su nombre y color. Personaliza los colores en **Configuración → Colores por lista** y pulsa **Guardar**. Trello guarda los colores para tu usuario y tablero, y los aplica también a la leyenda y los puntos del gráfico de coordenadas. Cada grupo conserva el orden que corresponde al eje. Si falta espacio, las filas crecen y puedes desplazarte por la matriz para ver todos los puntos.
 
 ### Etiquetas
 

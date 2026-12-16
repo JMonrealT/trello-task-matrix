@@ -8,6 +8,7 @@ const MatrixLocale = (() => {
     'Punto mayor · más esfuerzo': 'Larger dot · more effort',
     'Punto mayor · más urgencia': 'Larger dot · more urgent',
     'Agrupar por lista': 'Group by list',
+    'Colores por lista': 'List colors',
     'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código en título': 'Title code',
     'Coordenada X': 'X coordinate', 'Coordenadas del título': 'Title coordinates',
     'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data',

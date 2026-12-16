@@ -139,6 +139,9 @@ async function serve(context, sdkBody) {
     const projects = effortCell.getByRole('group',{name:'Proyectos',exact:true});
     assert.deepEqual(await namesIn(planning), ['Ligera sin fecha','Intermedia sin fecha']);
     assert.deepEqual(await namesIn(projects), ['Pesada sin fecha']);
+    const listColor = group => group.evaluate(node => getComputedStyle(node).getPropertyValue('--list-color').trim());
+    assert.match(await listColor(planning), /^#[a-f0-9]{6}$/);
+    assert.notEqual(await listColor(planning), await listColor(projects));
     await layout.getByRole('button',{name:'Esfuerzo',exact:true}).click();
     const urgencyCell = layout.locator('.matrix-cell').filter({hasText:'Ligera vencida'});
     assert.deepEqual(await namesIn(urgencyCell), ['Ligera vencida','Ligera con fecha lejana','Ligera sin fecha']);
@@ -368,6 +371,7 @@ async function serve(context, sdkBody) {
 
     await live.getByText('Settings', {exact: true}).click();
     await live.getByLabel('Important', {exact: true}).fill('High impact');
+    await live.locator('#list-color-options').getByLabel('Planning', {exact: true}).fill('#338855');
     await live.getByRole('button', {name: 'Save', exact: true}).click();
     await live.getByText('Settings saved.', {exact: true}).waitFor();
     await live.locator('.row-label').filter({hasText: 'Check priority'}).waitFor({state: 'detached'});
@@ -383,6 +387,11 @@ async function serve(context, sdkBody) {
     await live.getByRole('link', {name: /Visible card/}).waitFor();
     assert.equal(await live.locator('html').getAttribute('lang'), 'es');
     assert.equal(await live.locator('.task').count(), 1);
+    await live.getByRole('button', {name:'Agrupar por lista'}).click();
+    const persistedGroup = live.locator('.list-group').filter({hasText:'Planning'});
+    assert.equal(await listColor(persistedGroup), '#338855');
+    assert.equal(await persistedGroup.locator('.task').evaluate(node => getComputedStyle(node, '::before').backgroundColor), 'rgb(51, 136, 85)');
+    await live.getByRole('button', {name:'Agrupar por lista'}).click();
     const matrixUrl = live.url();
     await live.getByRole('searchbox').fill('Visible');
     await live.getByRole('button', {name:'Esfuerzo',exact:true}).click();
