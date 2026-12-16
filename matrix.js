@@ -27,14 +27,11 @@ let compactDateFormat;
 let defaultListColors = new Map();
 let previewListColors;
 let numeric = false, groupByList = false;
-const pages = {row: 0, column: 0};
-const pageSize = {row: 12, column: 8};
 let lanes = [], detail, hideTimer;
 let scatter = null, fitScatterToData = true;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);
-const usesScatter = () => numeric && mode === 'effort';
 const titleEffort = card => card.coordinates ? Number(card.coordinates.x) : Infinity;
 
 function relativeWeights(values, smallest = 0) {
@@ -231,7 +228,6 @@ function selectAll(value) {
 
 function setMode(value) {
   mode = value;
-  pages.column = 0;
   $('effort').setAttribute('aria-pressed', String(mode === 'effort'));
   $('urgency').setAttribute('aria-pressed', String(mode === 'urgency'));
   render();
@@ -241,27 +237,7 @@ function setClassification(useCoordinates) {
   numeric = useCoordinates;
   $('labels-mode').setAttribute('aria-pressed', String(!numeric));
   $('coordinates-mode').setAttribute('aria-pressed', String(numeric));
-  pages.row = pages.column = 0;
   render();
-}
-
-function pageOf(values, axis) {
-  const size = pageSize[axis];
-  const last = Math.max(0, Math.ceil(values.length / size) - 1);
-  pages[axis] = Math.min(last, Math.max(0, pages[axis]));
-  const start = pages[axis] * size;
-  const end = Math.min(start + size, values.length);
-  $(axis + '-page').hidden = last === 0;
-  $('prev-' + axis).disabled = pages[axis] === 0;
-  $('next-' + axis).disabled = pages[axis] === last;
-  $(axis + '-range').textContent = tr(axis === 'row' ? 'Filas' : 'Columnas') + ' ' + (start + 1) + '–' + end + ' ' + tr('de') + ' ' + values.length;
-  return values.slice(start, end);
-}
-
-function changePage(axis, step) {
-  pages[axis] += step;
-  render();
-  $('matrix-wrap').scrollTo(0, 0);
 }
 
 function notice(message) {
@@ -388,9 +364,6 @@ function cardControl(card, className, label) {
 }
 
 function orderedCards(cards) {
-  if (numeric) {
-    return [...cards].sort((a, b) => titleEffort(a) - titleEffort(b));
-  }
   const scale = markerEncodings[mode];
   const rank = card => {
     const index = scale.categories.indexOf(card[scale.field]);
@@ -435,7 +408,7 @@ function showDetail(anchor, card, formatDate, pinned, group = null, groupName = 
     ]) fields.append(node('dt', '', tr(label)), node('dd', '', value));
     body.replaceChildren(fields);
   } else {
-    $('detail-title').textContent = groupName ?? tr(usesScatter() ? 'Tarjetas en este punto' : 'Tarjetas de esta celda');
+    $('detail-title').textContent = groupName ?? tr(numeric ? 'Tarjetas en este punto' : 'Tarjetas de esta celda');
     const sections = groupByList && !groupName ? splitByList(group) : [{cards: group}];
     body.replaceChildren();
     for (const section of sections) {
@@ -470,14 +443,12 @@ function cardButton(card, formatDate) {
     ? card.coordinates && numericPriority(card.coordinates.y)
     : M.priorities.indexOf(card.priority);
   if (priority != null) button.setAttribute('data-priority', String(priority));
-  if (!usesScatter()) {
+  if (!numeric) {
     const encoding = markerEncodings[mode];
     const category = card[encoding.field];
-    const weight = numeric
-      ? card.markerWeight
-      : encoding.weights[encoding.categories.indexOf(category)];
+    const weight = encoding.weights[encoding.categories.indexOf(category)];
     button.style.setProperty('--marker-weight', weight ?? 0);
-    if (weight == null || (!numeric && category === 'Sin fecha')) {
+    if (weight == null || category === 'Sin fecha') {
       button.setAttribute('data-marker-unclassified', '');
     }
     const due = Date.parse(card.due);
@@ -578,10 +549,10 @@ function fitMatrix() {
       : cardRowsHeight(cell.count, columns, height)))));
 
   const labelColumns = Math.max(1, Math.floor(width / 110));
-  const labelHeight = numeric ? 59 : 51;
+  const labelHeight = 51;
   const labelsFit = width >= 92 && total(rowSizes(labelColumns, labelHeight)) <= budget;
   const markerColumns = Math.max(1, Math.floor(width / 50));
-  const markerHeight = numeric ? 68 : 60;
+  const markerHeight = 60;
   const roomyMarkers = (groupByList && width >= 50) || total(rowSizes(markerColumns, markerHeight)) <= budget;
   const columns = labelsFit ? labelColumns : roomyMarkers ? markerColumns : Math.max(1, Math.floor(width / 35));
   const cardHeight = labelsFit ? labelHeight : roomyMarkers ? markerHeight : 38;
@@ -593,7 +564,6 @@ function fitMatrix() {
 
   map.setAttribute('data-density', labelsFit ? 'titles' : 'markers');
   map.toggleAttribute('data-compact-markers', !labelsFit && !roomyMarkers);
-  map.toggleAttribute('data-numeric', numeric);
   lanes.forEach((lane, i) => {
     lane.element.style.setProperty('--lane-height', (clustered ? rowHeight : sizes[i]) + 'px');
   });
@@ -626,11 +596,24 @@ function fitMatrix() {
 function renderScatter(items, formatDate) {
   lanes = [];
   $('matrix').hidden = true;
-  $('coordinate-pages').hidden = true;
   $('scatter-chart').hidden = false;
   const valid = items.filter(card => card.coordinates);
   const invalid = items.filter(card => !card.coordinates);
-  scatter = {valid, invalid, formatDate, width: 0, height: 0};
+  const bands = mode === 'urgency' ? M.categoryColumns(valid, mode) : [];
+  scatter = {valid, invalid, bands, formatDate, width: 0, height: 0};
+  $('scatter-chart').toggleAttribute('data-bands', Boolean(bands.length));
+  const headings = $('scatter-bands');
+  headings.style.setProperty('--band-count', bands.length);
+  headings.replaceChildren(...bands.map(category => {
+    const band = node('div', 'scatter-band');
+    const total = valid.filter(card => card.urgency === category).length;
+    const label = node('span', 'scatter-band-label', tr(category));
+    const badge = node('span', 'column-count', String(total));
+    badge.setAttribute('aria-label', count(total, 'tarjeta', 'tarjetas'));
+    label.append(badge);
+    band.append(label);
+    return band;
+  }));
   $('scatter-empty').hidden = Boolean(valid.length);
   $('scatter-fit').disabled = !valid.length;
   $('scatter-fit').setAttribute('aria-pressed', String(fitScatterToData));
@@ -655,7 +638,12 @@ function drawScatter() {
   scatter.width = width;
   scatter.height = height;
   closeDetail();
-  const {marks, xTicks, yTicks} = MatrixScatter.project(scatter.valid, width, height, fitScatterToData);
+  const categoric = Boolean(scatter.bands.length);
+  const maxDiameter = Math.min(categoric ? 52 : 44, Math.max(28, Math.min(width, height) * 0.13));
+  const projection = categoric
+    ? MatrixScatter.projectUrgency(scatter.valid, scatter.bands, width, height, fitScatterToData, maxDiameter + 4, groupByList)
+    : MatrixScatter.project(scatter.valid, width, height, fitScatterToData);
+  const {marks, xTicks, yTicks} = projection;
   const format = new Intl.NumberFormat(settings.lang, {maximumFractionDigits: 3, useGrouping: false});
   const makeTick = (axis, tick) => {
     const mark = node('div', 'scatter-tick scatter-tick-' + axis);
@@ -666,7 +654,6 @@ function drawScatter() {
   $('scatter-ticks').replaceChildren(
     ...xTicks.map(tick => makeTick('x', tick)), ...yTicks.map(tick => makeTick('y', tick)),
   );
-  const maxDiameter = Math.min(44, Math.max(28, Math.min(width, height) * 0.13));
   const diameter = card => 10 + (maxDiameter - 10) * card.markerWeight;
   const hitSize = card => Math.max(24, diameter(card) + 4);
   const scatterCard = (card, scale = 1) => {
@@ -676,9 +663,9 @@ function drawScatter() {
     control.style.setProperty('--scatter-layer', String(Math.round(100 - diameter(card))));
     return control;
   };
-  const points = marks.map(({x, y, cards}) => {
+  const points = marks.map(({x, y, cards, scale}) => {
     if (cards.length === 1) {
-      const control = scatterCard(cards[0]);
+      const control = scatterCard(cards[0], scale);
       control.style.left = (x * 100) + '%';
       control.style.bottom = (y * 100) + '%';
       return control;
@@ -734,8 +721,8 @@ function render() {
   if (numeric) {
     for (const card of items) card.coordinates = M.coordinates(card.name);
     const valid = items.filter(card => card.coordinates);
-    const metric = usesScatter() ? card => -Date.parse(card.due) : titleEffort;
-    const weights = relativeWeights(valid.map(metric), usesScatter() ? 0.18 : 0);
+    const metric = mode === 'effort' ? card => -Date.parse(card.due) : titleEffort;
+    const weights = relativeWeights(valid.map(metric), mode === 'effort' ? 0.18 : 0);
     for (const card of valid) card.markerWeight = weights.get(metric(card)) ?? 0;
   }
   const stats = $('stats');
@@ -743,9 +730,7 @@ function render() {
   const totals = [
     [items.length, items.length === 1 ? 'tarjeta' : 'tarjetas'],
   ];
-  if (numeric) {
-    if (!usesScatter()) totals.push([items.filter(card => !card.coordinates).length, 'Sin código válido']);
-  } else {
+  if (!numeric) {
     totals.push(
       [items.filter(card => card.priority === M.priorities[0]).length, 'prioritarias'],
       [items.filter(card => card.urgency === 'Vencidas').length, 'vencidas'],
@@ -765,23 +750,20 @@ function render() {
   const formatDate = new Intl.DateTimeFormat(settings.lang, {
     timeZone, day: 'numeric', month: 'short', year: 'numeric',
   });
-  if (usesScatter()) {
+  if (numeric) {
     renderScatter(items, formatDate);
     return;
   }
 
   scatter = null;
   $('scatter-chart').hidden = true;
-  const grid = numeric ? M.coordinateMatrix(items, mode) : M.matrix(items, mode);
-  const rows = numeric ? pageOf(grid.rows, 'row') : grid.rows;
-  const cols = numeric ? pageOf(grid.cols, 'column') : grid.cols;
-  $('coordinate-pages').hidden = !numeric || (grid.rows.length <= pageSize.row && grid.cols.length <= pageSize.column);
+  const {rows, cols, groups} = M.matrix(items, mode);
   const map = $('matrix');
   map.hidden = false;
   map.replaceChildren();
   map.className = 'matrix';
   map.style.setProperty('--columns', Math.max(1, cols.length));
-  const group = (row, col) => grid.groups.get(row + '|' + col) ?? [];
+  const group = (row, col) => groups.get(row + '|' + col) ?? [];
   const countNode = (className, total) => {
     const badge = node('span', className, String(total));
     badge.setAttribute('aria-label', count(total, 'tarjeta', 'tarjetas'));
@@ -795,7 +777,7 @@ function render() {
   cols.forEach((col, i) => {
     const heading = node('div', 'matrix-heading', tr(mode === 'effort' ? shortEffort[i] : col));
     heading.setAttribute('role', 'columnheader');
-    const total = numeric ? grid.columnTotals.get(col) ?? 0 : rows.reduce((sum, row) => sum + group(row, col).length, 0);
+    const total = rows.reduce((sum, row) => sum + group(row, col).length, 0);
     heading.append(countNode('column-count', total));
     header.append(heading);
   });
@@ -806,14 +788,14 @@ function render() {
     lane.setAttribute('role', 'row');
     const heading = node('div', 'row-label');
     heading.setAttribute('role', 'rowheader');
-    const name = node('span', numeric ? '' : 'priority-' + i);
-    if (!numeric) name.append(node('i', 'dot'));
+    const name = node('span', 'priority-' + i);
+    name.append(node('i', 'dot'));
     name.append(document.createTextNode(tr(row)));
-    const total = numeric ? grid.rowTotals.get(row) : cols.reduce((sum, col) => sum + group(row, col).length, 0);
+    const total = cols.reduce((sum, col) => sum + group(row, col).length, 0);
     heading.append(name, countNode('row-count', total));
     lane.append(heading);
     const cells = cols.map((col, j) => {
-      const cell = node('div', 'matrix-cell' + (!numeric && mode === 'urgency' && j < 2 && i < 2 ? ' urgent' : ''));
+      const cell = node('div', 'matrix-cell' + (mode === 'urgency' && j < 2 && i < 2 ? ' urgent' : ''));
       cell.setAttribute('role', 'cell');
       const cards = orderedCards(group(row, col));
       const badge = countNode('cell-count' + (cards.length ? '' : ' sr-only'), cards.length);
@@ -955,10 +937,6 @@ codeButton.addEventListener('blur', () => {
   codeControl.removeAttribute('data-help-focused');
   codeControl.removeAttribute('data-pointer-focus');
 });
-for (const axis of ['row', 'column']) {
-  $('prev-' + axis).addEventListener('click', () => changePage(axis, -1));
-  $('next-' + axis).addEventListener('click', () => changePage(axis, 1));
-}
 $('all').addEventListener('click', () => selectAll(true));
 $('none').addEventListener('click', () => selectAll(false));
 $('search').addEventListener('input', render);

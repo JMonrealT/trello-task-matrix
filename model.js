@@ -110,5 +110,5 @@
     for(const cell of groups.values()) cell.sort(sortTasks);
     return {rows,cols,groups};
   }
-  return {priorities,efforts,urgency,invalidPriority,invalidEffort,invalidCoordinates,norm,dueBucket,activeLists,tasks,matrix,compactTitle,coordinates,coordinateMatrix};
+  return {priorities,efforts,urgency,invalidPriority,invalidEffort,invalidCoordinates,norm,dueBucket,activeLists,tasks,matrix,compactTitle,coordinates,coordinateMatrix,categoryColumns};
 });

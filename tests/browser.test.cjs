@@ -235,7 +235,6 @@ async function serve(context, sdkBody) {
     await page.locator('#scatter-chart').waitFor();
     assert.equal(await page.locator('.scatter-axis-x').textContent(), 'Esfuerzo (log)');
     assert.equal(await page.locator('#matrix').isVisible(), false);
-    assert.equal(await page.locator('#coordinate-pages').isVisible(), false);
     const point = page.getByRole('button',{name:/Preparar entrega técnica/});
     const ratios = () => point.evaluate(node => {
       const box = node.getBoundingClientRect();
@@ -297,21 +296,32 @@ async function serve(context, sdkBody) {
     await page.getByRole('button',{name:'Agrupar por lista'}).click();
     await page.getByRole('button', {name: 'Urgencia'}).click();
     assert.equal(await page.locator('#subtitle').innerText(), 'Prioridad × urgencia');
-    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^Vencidas/);
-    const reportRow = page.locator('.matrix-row').filter({hasText: 'Revisar informe'});
-    assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
-    assert.match(await reportRow.locator('.matrix-cell').first().innerText(), /Revisar informe/);
-    for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    assert.equal(await page.locator('#scatter-chart').isVisible(), true);
+    assert.equal(await page.locator('#matrix').isVisible(), false);
+    assert.match(await page.locator('.scatter-band-label').first().innerText(), /^Vencidas/);
+    assert.equal(await counts('.scatter-band .column-count'),9);
+    const later = page.getByRole('button',{name:/Actualizar el calendario/});
+    const report = page.getByRole('button',{name:/Revisar informe/});
+    await fitScale.click();
+    assert.equal(await fitScale.getAttribute('aria-pressed'),'false');
+    assert.ok(Math.abs((await report.evaluate(node => parseFloat(node.style.bottom))) - (8.5 / 9) * 100) < 0.001);
+    assert.equal(await report.evaluate(node => node.style.bottom), await later.evaluate(node => node.style.bottom));
+    assert.notEqual(await report.evaluate(node => node.style.left), await later.evaluate(node => node.style.left));
     assert.equal(await markerSize(page, /Revisar informe/), await markerSize(page, /Actualizar el calendario/));
     assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
     assert.equal(await markerSize(page, /Preparar entrega técnica/),52);
     assert.equal(await markerColorOf(point), colorHigh);
     assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más esfuerzo');
+    await groupScatter.click();
+    assert.ok(await page.locator('.scatter-key-item').count() > 1);
+    assert.ok(Math.abs((await report.evaluate(node => parseFloat(node.style.bottom))) - (8.5 / 9) * 100) < 0.001);
+    await groupScatter.click();
+    await fitScale.click();
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Urgencia'}).getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', {name: 'Código'}).click();
     assert.equal(await page.getByRole('button', {name: 'Urgencia'}).getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('#scatter-chart').isVisible(), false);
+    assert.equal(await page.locator('#scatter-chart').isVisible(), true);
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
     await coincident.waitFor();
     const scatterDense = await demo.newPage();
@@ -325,11 +335,11 @@ async function serve(context, sdkBody) {
       render();
     });
     await scatterDense.getByRole('button', {name:'Código'}).click();
+    assert.equal(await scatterDense.locator('#scatter-points .task').count(),80);
     await scatterDense.getByRole('button', {name:'Esfuerzo'}).click();
     await scatterDense.locator('#scatter-points > *').first().waitFor();
     const totalMarks = await scatterDense.locator('#scatter-points .task').count();
     assert.equal(totalMarks,80);
-    assert.equal(await scatterDense.locator('#coordinate-pages').isVisible(),false);
     await scatterDense.close();
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
@@ -384,7 +394,6 @@ async function serve(context, sdkBody) {
       await page.goto(site + '/matrix.html?demo=1');
       await page.locator('.task').first().waitFor();
       await page.getByRole('button', {name: 'Código'}).click();
-      await page.getByRole('button', {name: 'Esfuerzo'}).click();
       await page.locator('#scatter-points .task').first().waitFor();
       await page.screenshot({path: process.env.MATRIX_SCREENSHOT, fullPage: true});
     }
@@ -400,7 +409,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=relative-code-markers', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=continuous-urgency', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');

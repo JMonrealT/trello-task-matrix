@@ -72,6 +72,72 @@ const MatrixScatter = (() => {
     };
   }
 
+  function projectUrgency(cards, categories, width, height, fit, maxHit, groupByList) {
+    const points = cards.map(card => ({card, y: Number(card.coordinates.y)}));
+    const yRange = range(points, 'y', 9, fit);
+    const columns = categories.map(category => {
+      const current = points.filter(({card}) => card.urgency === category)
+        .sort((a, b) => b.y - a.y || Number(a.card.coordinates.x) - Number(b.card.coordinates.x));
+      if (!groupByList) return [current];
+      const byList = new Map();
+      for (const point of current) {
+        const list = point.card.listIndex;
+        if (!byList.has(list)) byList.set(list, []);
+        byList.get(list).push(point);
+      }
+      return [...byList.keys()].sort((a, b) => a - b).map(list => byList.get(list));
+    });
+    const bandWidth = width / categories.length;
+
+    // Place vertically adjacent points in separate horizontal lanes without changing Y.
+    function pack(spacing) {
+      return columns.map(groups => {
+        let lanes = 0;
+        const placed = groups.flatMap(group => {
+          const positions = [];
+          let available = 0, groupLanes = 0;
+          const assigned = group.map(point => {
+            const y = fraction(point.y, yRange);
+            const oldest = positions[available];
+            const lane = oldest && (oldest.y - y) * height >= spacing
+              ? positions[available++].lane
+              : groupLanes++;
+            positions.push({lane, y});
+            return {card: point.card, y, lane: lanes + lane};
+          });
+          lanes += groupLanes;
+          return assigned;
+        });
+        return {placed, lanes};
+      });
+    }
+
+    const fits = (layout, spacing) => layout.every(band => band.lanes * spacing <= bandWidth);
+    const upperSpacing = maxHit + 4;
+    let spacing = upperSpacing;
+    let layout = pack(spacing);
+    if (!fits(layout, spacing)) {
+      let low = 0, high = upperSpacing;
+      for (let i = 0; i < 12; i++) {
+        const middle = (low + high) / 2;
+        if (fits(pack(middle), middle)) low = middle;
+        else high = middle;
+      }
+      spacing = low || Math.min(1, bandWidth / Math.max(1, cards.length));
+      layout = pack(spacing);
+    }
+
+    return {
+      xTicks: [],
+      yTicks: ticks(yRange, Math.max(2, Math.floor(height / 56)))
+        .map(value => ({value, position: fraction(value, yRange)})),
+      marks: layout.flatMap(({placed, lanes}, column) => placed.map(({card, y, lane}) => ({
+        x: (column + (lane + 0.5) / lanes) / categories.length,
+        y, cards: [card], scale: spacing / upperSpacing,
+      }))),
+    };
+  }
+
   function orbit(count, width, height, anchorX, anchorY, diameter = 24) {
     // Pack each ring with enough room for separate card buttons.
     const spacing = diameter + 3;
@@ -97,7 +163,7 @@ const MatrixScatter = (() => {
     }));
     return {x, y, radii, offsets, scale};
   }
-  return {project, orbit};
+  return {project, projectUrgency, orbit};
 })();
 
 if (typeof module !== 'undefined') module.exports = MatrixScatter;

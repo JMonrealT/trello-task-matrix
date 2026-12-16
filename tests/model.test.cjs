@@ -83,6 +83,16 @@ for (const build of [M.matrix, M.coordinateMatrix]) {
   assert.deepEqual(build(datedOnly,'urgency').cols, datedColumns);
   assert.deepEqual(build([],'urgency').cols, datedColumns);
 }
+const nearPriority = [...datedOnly.map(card => ({...card,listIndex:0})), {...datedOnly[0], coordinates:{y:'8.49',x:'140'}, listIndex:1}];
+const urgencyPlot = scatter.projectUrgency(nearPriority, datedColumns, 650, 400, false, 56, true);
+const [firstUrgent, nextUrgent, today] = urgencyPlot.marks;
+assert.equal(firstUrgent.y, 8.5/9);
+assert.equal(nextUrgent.y, 8.49/9);
+assert.ok(firstUrgent.x < nextUrgent.x && nextUrgent.x < 1/5);
+assert.ok(today.x > 1/5 && today.x < 2/5);
+const crowded = scatter.projectUrgency(Array(20).fill(datedOnly[0]), datedColumns, 360, 240, false, 56, false);
+assert.equal(new Set(crowded.marks.map(mark => mark.x)).size,20);
+assert.ok(crowded.marks.every(mark => mark.y === 8.5/9 && mark.scale < 1));
 const byEffort = M.coordinateMatrix(classified,'effort');
 assert.deepEqual(byEffort.cols,[...M.efforts,M.invalidEffort]);
 assert.equal(byEffort.groups.get('8.5|'+M.efforts[1]).length,1);
