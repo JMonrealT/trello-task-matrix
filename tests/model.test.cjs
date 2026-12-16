@@ -44,18 +44,29 @@ for (const [title, expected] of [
  ['(-1,5) Negativo', null],
 ]) assert.deepEqual(M.coordinates(title), expected);
 const scatter = require('../scatter.js');
-const points = ['(8.5,120.25) A', '(8.50,120.250) B', '(8.5,130.25) C', '(0,999) D']
+const points = ['(8.5,120.25) A', '(8.50,120.250) B', '(8.5,120.251) C', '(0,999) D', '(0,0) E']
  .map(name=>({name,coordinates:M.coordinates(name)}));
 const projected = scatter.project(points,999,180,false);
-assert.equal(projected.marks.length,2);
-assert.deepEqual(projected.marks[0],{x:120.25/999,y:8.5/9,cards:points.slice(0,3)});
-assert.deepEqual(projected.marks[1],{x:1,y:0,cards:[points[3]]});
-const separated = scatter.project(points,3000,180,false);
-assert.equal(separated.marks.length,3);
-assert.equal(separated.marks.flatMap(mark=>mark.cards).length,points.length);
-const fitted = scatter.project([points[0],points[2]],400,180,true);
+assert.equal(projected.marks.length,4);
+assert.deepEqual(projected.marks[0],{x:Math.log10(121.25)/3,y:8.5/9,cards:points.slice(0,2)});
+assert.deepEqual(projected.marks[2],{x:1,y:0,cards:[points[3]]});
+assert.deepEqual(projected.marks[3],{x:0,y:0,cards:[points[4]]});
+assert.ok(projected.marks[1].x > projected.marks[0].x);
+assert.equal(scatter.project(points,200,150,false).marks.length,4);
+assert.deepEqual(scatter.project(points,200,150,false).marks.flatMap(mark=>mark.cards),points);
+assert.ok(projected.xTicks.some(tick=>tick.value===100 && tick.position===Math.log10(101)/3));
+const fitted = scatter.project([points[0],points[3]],400,180,true);
 assert.ok(fitted.marks[1].x-fitted.marks[0].x>0.5);
 assert.deepEqual(scatter.project([],400,180,true).marks,[]);
+const pair = scatter.orbit(2,600,300,200,120);
+assert.deepEqual({x:pair.x,y:pair.y,rings:pair.radii.length},{x:200,y:120,rings:1});
+assert.ok(Math.hypot(pair.offsets[0].x-pair.offsets[1].x,pair.offsets[0].y-pair.offsets[1].y)>24);
+const edge = scatter.orbit(16,600,300,0,300);
+assert.ok(edge.radii.length>1);
+assert.equal(edge.offsets.length,16);
+for (const offset of edge.offsets) {
+  assert.ok(edge.x+offset.x >= 12 && edge.y+offset.y <= 288);
+}
 const classified = [
  {name:'(8.5,120.25) A',urgency:'Vencidas',effort:M.efforts[0]},
  {name:'(8.5,120.25) B',urgency:'Hoy',effort:M.efforts[1]},

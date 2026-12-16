@@ -198,10 +198,22 @@ async function serve(context, sdkBody) {
       return {x:(box.x + box.width/2 - plane.x)/plane.width, y:(plane.bottom - box.y - box.height/2)/plane.height};
     });
     const fullScale = await ratios();
-    assert.ok(Math.abs(fullScale.x - 400/999) < 0.01 && Math.abs(fullScale.y - 1) < 0.01);
-    const overlap = page.getByRole('button',{name:/^2 tarjetas · Tarjetas en este punto$/});
-    await overlap.click();
-    assert.equal(await page.locator('.detail-list .detail-choice').count(), 2);
+    assert.ok(Math.abs(fullScale.x - Math.log10(401)/3) < 0.01 && Math.abs(fullScale.y - 1) < 0.01);
+    const overlap = page.getByRole('group',{name:'Tarjetas en este punto (8.5, 120.25)'});
+    assert.equal(await overlap.locator('.scatter-ring').count(),1);
+    assert.equal(await overlap.locator('.task').count(),2);
+    assert.equal(await page.locator('#scatter-points .task-cluster').count(),0);
+    const coincident = overlap.getByRole('button',{name:/Revisar informe/});
+    const second = overlap.getByRole('button',{name:/Actualizar el calendario/});
+    const firstBox = await coincident.boundingBox(), secondBox = await second.boundingBox();
+    assert.ok(Math.hypot(firstBox.x-secondBox.x, firstBox.y-secondBox.y)>=24);
+    await coincident.hover();
+    await page.getByRole('heading',{name:/Revisar informe de un proyecto/}).waitFor();
+    await coincident.click();
+    assert.ok(await page.getByRole('link',{name:'Editar en Trello (pestaña nueva)'}).isVisible());
+    await page.keyboard.press('Escape');
+    await second.click();
+    await page.getByRole('heading',{name:/Actualizar el calendario/}).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('#scatter-review').click();
     assert.equal(await page.locator('.detail-list .detail-choice').textContent(), 'Valorar un curso');
@@ -227,7 +239,7 @@ async function serve(context, sdkBody) {
     assert.match(await reportRow.locator('.matrix-cell').nth(2).innerText(), /Revisar informe/);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     await page.getByRole('button', {name: 'Coordenada X'}).click();
-    await overlap.waitFor();
+    await coincident.waitFor();
     const scatterDense = await demo.newPage();
     await scatterDense.goto(site + '/matrix.html?demo=1');
     await scatterDense.locator('.task').first().waitFor();
@@ -240,8 +252,7 @@ async function serve(context, sdkBody) {
     });
     await scatterDense.getByRole('button', {name:'Código en título'}).click();
     await scatterDense.locator('#scatter-points > *').first().waitFor();
-    const totalMarks = await scatterDense.locator('#scatter-points > *').evaluateAll(nodes =>
-      nodes.reduce((sum,node)=>sum+(node.classList.contains('task') ? 1 : Number(node.textContent)),0));
+    const totalMarks = await scatterDense.locator('#scatter-points .task').count();
     assert.equal(totalMarks,80);
     assert.equal(await scatterDense.locator('#coordinate-pages').isVisible(),false);
     await scatterDense.close();
@@ -287,7 +298,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=scatter', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=log-scatter', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');

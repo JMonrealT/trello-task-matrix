@@ -584,21 +584,51 @@ function drawScatter() {
   $('scatter-ticks').replaceChildren(
     ...xTicks.map(tick => makeTick('x', tick)), ...yTicks.map(tick => makeTick('y', tick)),
   );
-  const points = marks.map(mark => {
-    const {cards} = mark;
-    const control = cards.length === 1
-      ? cardButton(cards[0], scatter.formatDate)
-      : clusterButton(cards, scatter.formatDate, 'task-cluster', String(cards.length));
-    if (cards.length > 1) {
-      control.hidden = false;
-      control.setAttribute('aria-label', count(cards.length, 'tarjeta', 'tarjetas') + ' · ' + tr('Tarjetas en este punto'));
-    }
-    if (groupByList && cards.every(card => card.listId === cards[0].listId)) {
-      control.style.setProperty('--list-color', listColor(cards[0]));
-    }
-    control.style.left = (mark.x * 100) + '%';
-    control.style.bottom = (mark.y * 100) + '%';
+  const scatterCard = card => {
+    const control = cardButton(card, scatter.formatDate);
+    if (groupByList) control.style.setProperty('--list-color', listColor(card));
     return control;
+  };
+  const points = marks.map(({x, y, cards}) => {
+    if (cards.length === 1) {
+      const control = scatterCard(cards[0]);
+      control.style.left = (x * 100) + '%';
+      control.style.bottom = (y * 100) + '%';
+      return control;
+    }
+
+    const anchorX = x * width, anchorY = (1 - y) * height;
+    const orbit = MatrixScatter.orbit(cards.length, width, height, anchorX, anchorY);
+    const point = node('div', 'scatter-origin');
+    point.style.left = anchorX + 'px';
+    point.style.top = anchorY + 'px';
+    point.setAttribute('role', 'group');
+    const coordinates = cards[0].coordinates;
+    point.setAttribute('aria-label', tr('Tarjetas en este punto') + ' (' + coordinates.y + ', ' + coordinates.x + ')');
+
+    const dx = orbit.x - anchorX, dy = orbit.y - anchorY;
+    if (dx || dy) {
+      const tether = node('span', 'scatter-tether');
+      tether.setAttribute('aria-hidden', 'true');
+      tether.style.width = Math.hypot(dx, dy) + 'px';
+      tether.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
+      point.append(tether);
+    }
+    for (const radius of orbit.radii) {
+      const ring = node('span', 'scatter-ring');
+      ring.setAttribute('aria-hidden', 'true');
+      ring.style.left = dx + 'px';
+      ring.style.top = dy + 'px';
+      ring.style.width = ring.style.height = (radius * 2) + 'px';
+      point.append(ring);
+    }
+    cards.forEach((card, index) => {
+      const control = scatterCard(card);
+      control.style.left = (dx + orbit.offsets[index].x) + 'px';
+      control.style.top = (dy + orbit.offsets[index].y) + 'px';
+      point.append(control);
+    });
+    return point;
   });
   $('scatter-points').replaceChildren(...points);
 }

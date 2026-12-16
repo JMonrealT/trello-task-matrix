@@ -27,51 +27,75 @@ const MatrixScatter = (() => {
     return [low, ...interior, high];
   }
 
-  function project(cards, width, height, fit) {
-    const points = cards.map(card => ({
-      card, x: Number(card.coordinates.x), y: Number(card.coordinates.y),
-    }));
-    const xRange = range(points, 'x', 999, fit);
-    const yRange = range(points, 'y', 9, fit);
-    const fraction = (value, [low, high]) => (value - low) / (high - low);
-    // Keep every singleton at its real position and combine only marks that overlap.
-    const spacing = 26;
-    const buckets = new Map(), marks = [];
-    for (const point of points) {
-      const x = fraction(point.x, xRange) * width;
-      const y = fraction(point.y, yRange) * height;
-      const col = Math.floor(x / spacing), row = Math.floor(y / spacing);
-      let nearest, distance = spacing;
-      for (let i = col - 1; i <= col + 1; i++) {
-        for (let j = row - 1; j <= row + 1; j++) {
-          for (const mark of buckets.get(i + '|' + j) ?? []) {
-            const gap = Math.hypot(mark.x - x, mark.y - y);
-            if (gap < distance) {
-              nearest = mark;
-              distance = gap;
-            }
-          }
-        }
-      }
-      if (nearest) {
-        nearest.cards.push(point.card);
-      } else {
-        const mark = {x, y, cards: [point.card]};
-        const key = col + '|' + row;
-        if (!buckets.has(key)) buckets.set(key, []);
-        buckets.get(key).push(mark);
-        marks.push(mark);
+  const xScale = value => Math.log10(1 + value);
+  const xValue = position => Math.expm1(position * Math.LN10);
+  const fraction = (value, [low, high]) => (value - low) / (high - low);
+
+  function logarithmicTicks(xRange, width) {
+    const [low, high] = xRange;
+    const candidates = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500, 999];
+    const visible = candidates.filter(value => xScale(value) > low && xScale(value) < high);
+    const values = visible.length >= 2 ? visible : ticks([xValue(low), xValue(high)], 5).slice(1, -1);
+
+    const marks = [{value: low === 0 ? 0 : xValue(low), position: 0}];
+    const spacing = 44 / width;
+    for (const value of values) {
+      const position = fraction(xScale(value), xRange);
+      if (position - marks.at(-1).position >= spacing && 1 - position >= spacing) {
+        marks.push({value, position});
       }
     }
+    marks.push({value: high === 3 ? 999 : xValue(high), position: 1});
+    return marks;
+  }
+
+  function project(cards, width, height, fit) {
+    const points = cards.map(card => ({
+      card, x: xScale(Number(card.coordinates.x)), y: Number(card.coordinates.y),
+    }));
+    const xRange = range(points, 'x', 3, fit);
+    const yRange = range(points, 'y', 9, fit);
+    const marks = new Map();
+    for (const point of points) {
+      const {x, y} = point.card.coordinates;
+      const key = x + '|' + y;
+      if (!marks.has(key)) {
+        marks.set(key, {x: fraction(point.x, xRange), y: fraction(point.y, yRange), cards: []});
+      }
+      marks.get(key).cards.push(point.card);
+    }
     return {
-      marks: marks.map(({x, y, cards}) => ({x: x / width, y: y / height, cards})),
-      xTicks: ticks(xRange, Math.max(2, Math.floor(width / 105)))
-        .map(value => ({value, position: fraction(value, xRange)})),
+      marks: [...marks.values()],
+      xTicks: logarithmicTicks(xRange, width),
       yTicks: ticks(yRange, Math.max(2, Math.floor(height / 56)))
         .map(value => ({value, position: fraction(value, yRange)})),
     };
   }
-  return {project};
+
+  function orbit(count, width, height, anchorX, anchorY) {
+    // Pack each ring with enough room for separate card buttons.
+    const spacing = 27;
+    const rings = [];
+    let remaining = count;
+    for (let radius = 19; remaining > 0; radius += spacing) {
+      const capacity = Math.floor(Math.PI / Math.asin(spacing / (2 * radius)));
+      const size = Math.min(remaining, capacity);
+      rings.push({radius, size});
+      remaining -= size;
+    }
+    const largest = rings.at(-1).radius;
+    const scale = Math.max(0, Math.min(1, (Math.min(width, height) / 2 - 13) / largest));
+    const padding = largest * scale + 13;
+    const x = Math.max(padding, Math.min(width - padding, anchorX));
+    const y = Math.max(padding, Math.min(height - padding, anchorY));
+    const radii = rings.map(ring => ring.radius * scale);
+    const offsets = rings.flatMap(({size}, i) => Array.from({length: size}, (_, slot) => {
+      const angle = -Math.PI / 2 + slot * 2 * Math.PI / size;
+      return {x: radii[i] * Math.cos(angle), y: radii[i] * Math.sin(angle)};
+    }));
+    return {x, y, radii, offsets};
+  }
+  return {project, orbit};
 })();
 
 if (typeof module !== 'undefined') module.exports = MatrixScatter;

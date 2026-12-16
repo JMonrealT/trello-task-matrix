@@ -2,11 +2,11 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=scatter">
+<link rel="stylesheet" href="./matrix.css?v=log-scatter">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=scatter" defer></script>
-<script src="./model.js?v=scatter" defer></script>
-<script src="./scatter.js?v=scatter" defer></script><script src="./matrix.js?v=scatter" defer></script>
+<script src="./locale.js?v=log-scatter" defer></script>
+<script src="./model.js?v=log-scatter" defer></script>
+<script src="./scatter.js?v=log-scatter" defer></script><script src="./matrix.js?v=log-scatter" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
@@ -79,7 +79,7 @@
       <div id="scatter-key" class="scatter-key" hidden></div>
       <div id="scatter-plane" class="scatter-plane">
         <span class="scatter-axis-name scatter-axis-y" aria-hidden="true">Y</span>
-        <span class="scatter-axis-name scatter-axis-x" aria-hidden="true">X</span>
+        <span class="scatter-axis-name scatter-axis-x" aria-hidden="true">X (log)</span>
         <div id="scatter-ticks" class="scatter-ticks" aria-hidden="true"></div>
         <div id="scatter-points" class="scatter-points"></div>
         <p id="scatter-empty" class="scatter-empty" data-text hidden>No hay tarjetas con coordenadas válidas.</p>
