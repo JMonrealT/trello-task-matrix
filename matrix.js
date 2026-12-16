@@ -26,7 +26,7 @@ let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
 let lanes = [], detail, hideTimer;
-let scatter = null, fitScatterToData = false;
+let scatter = null, fitScatterToData = true;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);

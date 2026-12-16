@@ -197,8 +197,10 @@ async function serve(context, sdkBody) {
       const plane = node.closest('.scatter-plane').getBoundingClientRect();
       return {x:(box.x + box.width/2 - plane.x)/plane.width, y:(plane.bottom - box.y - box.height/2)/plane.height};
     });
-    const fullScale = await ratios();
-    assert.ok(Math.abs(fullScale.x - Math.log10(401)/3) < 0.01 && Math.abs(fullScale.y - 1) < 0.01);
+    const fitScale = page.getByRole('button',{name:'Ajustar a los datos'});
+    const fullScaleX = Math.log10(401) / 3;
+    assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
+    assert.ok((await ratios()).x > fullScaleX);
     const overlap = page.getByRole('group',{name:'Tarjetas en este punto (8.5, 120.25)'});
     assert.equal(await overlap.locator('.scatter-ring').count(),1);
     assert.equal(await overlap.locator('.task').count(),2);
@@ -218,10 +220,13 @@ async function serve(context, sdkBody) {
     await page.locator('#scatter-review').click();
     assert.equal(await page.locator('.detail-list .detail-choice').textContent(), 'Valorar un curso');
     await page.keyboard.press('Escape');
-    const fitScale = page.getByRole('button',{name:'Ajustar a los datos'});
     await fitScale.click();
-    assert.ok((await ratios()).x > fullScale.x);
+    assert.equal(await fitScale.getAttribute('aria-pressed'), 'false');
+    const fullScale = await ratios();
+    assert.ok(Math.abs(fullScale.x - fullScaleX) < 0.01 && Math.abs(fullScale.y - 1) < 0.01);
     await fitScale.click();
+    assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
+    assert.ok((await ratios()).x > fullScaleX);
     await page.getByRole('button',{name:'Agrupar por lista'}).click();
     assert.ok(await page.locator('.scatter-key-item').count()>1);
     await page.getByRole('button',{name:'Agrupar por lista'}).click();
