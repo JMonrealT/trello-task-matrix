@@ -25,6 +25,7 @@ let apiKey = '', restApi;
 let settings = readSettings();
 let compactDateFormat;
 let defaultListColors = new Map();
+let previewListColors;
 let numeric = false, groupByList = false;
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
@@ -72,8 +73,12 @@ function defaultListColor(index) {
   return '#' + [0, 8, 4].map(channel).join('');
 }
 
+function customListColor(id) {
+  return (previewListColors ?? settings.listColors)[id];
+}
+
 function listColor(id) {
-  return settings.listColors[id] ?? defaultListColors.get(id);
+  return customListColor(id) ?? defaultListColors.get(id);
 }
 
 function localize() {
@@ -109,6 +114,7 @@ function updateSettingsForm() {
 }
 
 function updateListColorFields() {
+  previewListColors = undefined;
   $('list-color-settings').hidden = !lists.length;
   const fields = lists.map(list => {
     const label = node('label');
@@ -122,16 +128,22 @@ function updateListColorFields() {
   $('list-color-options').replaceChildren(...fields);
 }
 
-async function saveSettings(event) {
-  event.preventDefault();
-  if ($('refresh').disabled) return;
-  const button = $('save-settings');
-  button.disabled = true;
+function readListColorFields() {
   const listColors = {...settings.listColors};
   for (const input of $('list-color-options').querySelectorAll('input')) {
     if (input.value === defaultListColors.get(input.name)) delete listColors[input.name];
     else listColors[input.name] = input.value;
   }
+  return listColors;
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  if ($('refresh').disabled) return;
+  const button = $('save-settings');
+  button.disabled = true;
+  const listColors = readListColorFields();
+  previewListColors = undefined;
   settings = readSettings({
     lang: $('language').value,
     labels: Object.fromEntries([...$('label-options').querySelectorAll('input')].map((input, i) => [categories[i], input.value])),
@@ -139,6 +151,7 @@ async function saveSettings(event) {
     listColors,
   });
   localize();
+  render();
   try {
     if (demo) localStorage.setItem(demoColorsKey, JSON.stringify(settings.listColors));
     else await t.set('board', 'private', settingsKey, settings);
@@ -436,6 +449,8 @@ function showDetail(anchor, card, formatDate, pinned, group = null, groupName = 
 
 function cardButton(card, formatDate) {
   const button = cardControl(card, 'task');
+  const color = groupByList ? listColor(card.listId) : customListColor(card.listId);
+  if (color) button.style.setProperty('--list-color', color);
   button.setAttribute('aria-label', card.name);
   button.setAttribute('aria-controls', 'card-detail');
   button.setAttribute('aria-expanded', 'false');
@@ -635,14 +650,9 @@ function drawScatter() {
   $('scatter-ticks').replaceChildren(
     ...xTicks.map(tick => makeTick('x', tick)), ...yTicks.map(tick => makeTick('y', tick)),
   );
-  const scatterCard = card => {
-    const control = cardButton(card, scatter.formatDate);
-    if (groupByList) control.style.setProperty('--list-color', listColor(card.listId));
-    return control;
-  };
   const points = marks.map(({x, y, cards}) => {
     if (cards.length === 1) {
-      const control = scatterCard(cards[0]);
+      const control = cardButton(cards[0], scatter.formatDate);
       control.style.left = (x * 100) + '%';
       control.style.bottom = (y * 100) + '%';
       return control;
@@ -674,7 +684,7 @@ function drawScatter() {
       point.append(ring);
     }
     cards.forEach((card, index) => {
-      const control = scatterCard(card);
+      const control = cardButton(card, scatter.formatDate);
       control.style.left = (dx + orbit.offsets[index].x) + 'px';
       control.style.top = (dy + orbit.offsets[index].y) + 'px';
       point.append(control);
@@ -927,6 +937,16 @@ $('trello-replace-key').addEventListener('click', () => {
   $('trello-api-key').focus();
 });
 $('settings-form').addEventListener('submit', saveSettings);
+$('list-color-options').addEventListener('input', () => {
+  previewListColors = readListColorFields();
+  render();
+});
+$('settings').addEventListener('toggle', () => {
+  if ($('settings').open || !previewListColors) return;
+  updateListColorFields();
+  render();
+});
+
 function closeFilterOutside(event) {
   const filter = document.querySelector('.filter');
   if (filter.open && !filter.contains(event.target)) filter.open = false;

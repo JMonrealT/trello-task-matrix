@@ -266,6 +266,12 @@ async function serve(context, sdkBody) {
     await page.locator('#scatter-review').click();
     assert.equal(await page.locator('.detail-list .detail-choice').textContent(), 'Valorar un curso');
     await page.keyboard.press('Escape');
+    const scatterSettings = page.locator('#settings > summary');
+    await scatterSettings.click();
+    await page.locator('#list-color-options').getByLabel('Proyectos',{exact:true}).fill('#aa2266');
+    assert.equal(await point.evaluate(card => getComputedStyle(card, '::before').backgroundColor), 'rgb(170, 34, 102)');
+    await scatterSettings.click();
+    assert.notEqual(await point.evaluate(card => getComputedStyle(card, '::before').backgroundColor), 'rgb(170, 34, 102)');
     await fitScale.click();
     assert.equal(await fitScale.getAttribute('aria-pressed'), 'false');
     const fullScale = await ratios();
@@ -378,7 +384,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=larger-markers', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=live-list-colors', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
@@ -410,9 +416,20 @@ async function serve(context, sdkBody) {
     assert.equal(await live.locator('.task').count(), 2);
     assert.deepEqual(apiRequests.map(item=>item.path), [1,3].map(n=>'/1/lists/'+listId(n)+'/cards'));
 
-    await live.getByText('Settings', {exact: true}).click();
+    const planningMarker = live.getByRole('link', {name:'Visible card',exact:true});
+    const markerColor = () => planningMarker.evaluate(node => getComputedStyle(node, '::before').backgroundColor);
+    const originalColor = await markerColor();
+    const settingsMenu = live.getByText('Settings', {exact:true});
+    await settingsMenu.click();
+    const planningColor = live.locator('#list-color-options').getByLabel('Planning', {exact:true});
+    await planningColor.fill('#aa2266');
+    assert.equal(await markerColor(), 'rgb(170, 34, 102)');
+    await settingsMenu.click();
+    assert.equal(await markerColor(), originalColor);
+    await settingsMenu.click();
     await live.getByLabel('Important', {exact: true}).fill('High impact');
-    await live.locator('#list-color-options').getByLabel('Planning', {exact: true}).fill('#338855');
+    await planningColor.fill('#338855');
+    assert.equal(await markerColor(), 'rgb(51, 136, 85)');
     await live.getByRole('button', {name: 'Save', exact: true}).click();
     await live.getByText('Settings saved.', {exact: true}).waitFor();
     await live.locator('.row-label').filter({hasText: 'Check priority'}).waitFor({state: 'detached'});
@@ -428,6 +445,7 @@ async function serve(context, sdkBody) {
     await live.getByRole('link', {name: /Visible card/}).waitFor();
     assert.equal(await live.locator('html').getAttribute('lang'), 'es');
     assert.equal(await live.locator('.task').count(), 1);
+    assert.equal(await markerColor(), 'rgb(51, 136, 85)');
     await live.getByRole('button', {name:'Agrupar por lista'}).click();
     const persistedGroup = live.locator('.list-group').filter({hasText:'Planning'});
     assert.equal(await listColor(persistedGroup), '#338855');
