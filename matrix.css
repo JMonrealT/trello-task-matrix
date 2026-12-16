@@ -109,7 +109,7 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .scatter-key{display:flex;flex-wrap:wrap;gap:3px 14px;max-height:54px;overflow:auto;padding:5px 0;font-size:11px;color:var(--muted)}
 .scatter-key-item{display:flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere}
 .scatter-key-item::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--list-color)}
-.scatter-plane{position:relative;flex:1;min-height:150px;margin:10px 24px 38px 45px;border-left:1px solid var(--border);border-bottom:1px solid var(--border)}
+.scatter-plane{position:relative;flex:1;min-height:150px;margin:24px 24px 38px 45px;border-left:1px solid var(--border);border-bottom:1px solid var(--border)}
 .scatter-ticks,.scatter-points{position:absolute;inset:0}
 .scatter-ticks{pointer-events:none}
 .scatter-tick{position:absolute;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
@@ -118,7 +118,7 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .scatter-tick-x>span{position:absolute;top:calc(100% + 6px);transform:translateX(-50%)}
 .scatter-tick-y>span{position:absolute;right:calc(100% + 16px);transform:translateY(-50%)}
 .scatter-axis-name{position:absolute;color:var(--muted);font-size:11px;font-weight:650}
-.scatter-axis-y{left:-39px;top:-8px}
+.scatter-axis-y{left:0;top:-20px}
 .scatter-axis-x{right:-19px;bottom:-23px;transform:translateY(100%)}
 .scatter-points .task{position:absolute;width:24px;height:24px;min-width:0;max-width:none;display:grid;place-items:center;padding:0;border:1px solid var(--border);border-radius:50%;margin:0}
 .scatter-points>.task{transform:translate(-50%,50%)}

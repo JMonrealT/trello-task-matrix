@@ -214,8 +214,10 @@ async function serve(context, sdkBody) {
     await page.locator('#filter-summary').click();
     await page.getByRole('button', {name: 'Todas', exact: true}).click();
     await page.getByRole('button', {name: 'Código en título'}).click();
-    assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await page.locator('#axis button').allTextContents(), ['Urgencia','Esfuerzo']);
     await page.locator('#scatter-chart').waitFor();
+    assert.equal(await page.locator('.scatter-axis-x').textContent(), 'Esfuerzo (log)');
     assert.equal(await page.locator('#matrix').isVisible(), false);
     assert.equal(await page.locator('#coordinate-pages').isVisible(), false);
     const point = page.getByRole('button',{name:/Preparar entrega técnica/});
@@ -238,6 +240,7 @@ async function serve(context, sdkBody) {
     assert.ok(Math.hypot(firstBox.x-secondBox.x, firstBox.y-secondBox.y)>=24);
     await coincident.hover();
     await page.getByRole('heading',{name:/Revisar informe de un proyecto/}).waitFor();
+    assert.ok((await page.locator('#detail-body dd').allTextContents()).includes('120.25'));
     await coincident.click();
     assert.ok(await page.getByRole('link',{name:'Editar en Trello (pestaña nueva)'}).isVisible());
     await page.keyboard.press('Escape');
@@ -258,19 +261,20 @@ async function serve(context, sdkBody) {
     assert.ok(await page.locator('.scatter-key-item').count()>1);
     await page.getByRole('button',{name:'Agrupar por lista'}).click();
     await page.getByRole('button', {name: 'Urgencia'}).click();
-    assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × urgencia');
+    assert.equal(await page.locator('#subtitle').innerText(), 'Prioridad × urgencia');
     assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^Vencidas/);
     const reportRow = page.locator('.matrix-row').filter({hasText: 'Revisar informe'});
     assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
     assert.match(await reportRow.locator('.matrix-cell').first().innerText(), /Revisar informe/);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    assert.equal(await markerSize(page, /Revisar informe/), await markerSize(page, /Actualizar el calendario/));
+    assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
+    await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
+    assert.equal(await page.getByRole('button', {name: 'Urgencia'}).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', {name: 'Código en título'}).click();
+    assert.equal(await page.getByRole('button', {name: 'Urgencia'}).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#scatter-chart').isVisible(), false);
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
-    assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × esfuerzo');
-    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^<1 h/);
-    assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
-    assert.match(await reportRow.locator('.matrix-cell').nth(2).innerText(), /Revisar informe/);
-    for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
-    await page.getByRole('button', {name: 'Coordenada X'}).click();
     await coincident.waitFor();
     const scatterDense = await demo.newPage();
     await scatterDense.goto(site + '/matrix.html?demo=1');
@@ -283,6 +287,7 @@ async function serve(context, sdkBody) {
       render();
     });
     await scatterDense.getByRole('button', {name:'Código en título'}).click();
+    await scatterDense.getByRole('button', {name:'Esfuerzo'}).click();
     await scatterDense.locator('#scatter-points > *').first().waitFor();
     const totalMarks = await scatterDense.locator('#scatter-points .task').count();
     assert.equal(totalMarks,80);
@@ -290,7 +295,7 @@ async function serve(context, sdkBody) {
     await scatterDense.close();
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).isVisible(), false);
+    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^<1 h/);
 
     const mobile = await demo.newPage();
     await mobile.setViewportSize({width:390,height:650});
@@ -334,6 +339,7 @@ async function serve(context, sdkBody) {
       await page.goto(site + '/matrix.html?demo=1');
       await page.locator('.task').first().waitFor();
       await page.getByRole('button', {name: 'Código en título'}).click();
+      await page.getByRole('button', {name: 'Esfuerzo'}).click();
       await page.locator('#scatter-points .task').first().waitFor();
       await page.screenshot({path: process.env.MATRIX_SCREENSHOT, fullPage: true});
     }

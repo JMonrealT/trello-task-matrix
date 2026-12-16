@@ -26,7 +26,6 @@ let settings = readSettings();
 let compactDateFormat;
 let defaultListColors = new Map();
 let numeric = false, groupByList = false;
-let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
 let lanes = [], detail, hideTimer;
@@ -34,6 +33,8 @@ let scatter = null, fitScatterToData = true;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);
+const usesScatter = () => numeric && mode === 'effort';
+const titleEffort = card => card.coordinates ? Number(card.coordinates.x) : Infinity;
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -205,10 +206,7 @@ function selectAll(value) {
 
 function setMode(value) {
   mode = value;
-  if (numeric) titleAxis = mode;
-  else labelAxis = mode;
   pages.column = 0;
-  $('coordinate-x').setAttribute('aria-pressed', String(mode === 'coordinate'));
   $('effort').setAttribute('aria-pressed', String(mode === 'effort'));
   $('urgency').setAttribute('aria-pressed', String(mode === 'urgency'));
   render();
@@ -218,10 +216,9 @@ function setClassification(useCoordinates) {
   numeric = useCoordinates;
   $('labels-mode').setAttribute('aria-pressed', String(!numeric));
   $('coordinates-mode').setAttribute('aria-pressed', String(numeric));
-  $('coordinate-x').hidden = !numeric;
   $('coordinate-help').hidden = !numeric;
   pages.row = pages.column = 0;
-  setMode(numeric ? titleAxis : labelAxis);
+  render();
 }
 
 function pageOf(values, axis) {
@@ -367,8 +364,10 @@ function cardControl(card, className, label) {
 }
 
 function orderedCards(cards) {
+  if (numeric) {
+    return [...cards].sort((a, b) => titleEffort(a) - titleEffort(b));
+  }
   const scale = markerEncodings[mode];
-  if (!scale) return cards;
   const rank = card => {
     const index = scale.categories.indexOf(card[scale.field]);
     return index < 0 ? scale.categories.length : index;
@@ -403,14 +402,16 @@ function showDetail(anchor, card, formatDate, pinned, group = null, groupName = 
     const deadline = card.due && Number.isFinite(Date.parse(card.due))
       ? formatDate.format(new Date(card.due))
       : tr('Sin fecha');
-    const effort = card.effort === M.invalidEffort ? tr(card.effort) : shortEffort[M.efforts.indexOf(card.effort)];
+    const effort = numeric ? card.coordinates?.x ?? tr('Sin código válido')
+      : card.effort === M.invalidEffort ? tr(card.effort) : shortEffort[M.efforts.indexOf(card.effort)];
+    const priority = numeric ? card.coordinates?.y ?? tr('Sin código válido') : tr(card.priority);
     const fields = node('dl', 'detail-fields');
     for (const [label, value] of [
-      ['Lista', card.list], ['Prioridad', tr(card.priority)], ['Vencimiento', deadline], ['Esfuerzo', effort],
+      ['Lista', card.list], ['Prioridad', priority], ['Vencimiento', deadline], ['Esfuerzo', effort],
     ]) fields.append(node('dt', '', tr(label)), node('dd', '', value));
     body.replaceChildren(fields);
   } else {
-    $('detail-title').textContent = groupName ?? tr(mode === 'coordinate' ? 'Tarjetas en este punto' : 'Tarjetas de esta celda');
+    $('detail-title').textContent = groupName ?? tr(usesScatter() ? 'Tarjetas en este punto' : 'Tarjetas de esta celda');
     const sections = groupByList && !groupName ? splitByList(group) : [{cards: group}];
     body.replaceChildren();
     for (const section of sections) {
@@ -439,13 +440,15 @@ function cardButton(card, formatDate) {
   button.setAttribute('aria-label', card.name);
   button.setAttribute('aria-controls', 'card-detail');
   button.setAttribute('aria-expanded', 'false');
-  button.setAttribute('data-priority', String(M.priorities.indexOf(card.priority)));
-  const encoding = markerEncodings[mode];
-  if (encoding) {
+  if (!numeric) button.setAttribute('data-priority', String(M.priorities.indexOf(card.priority)));
+  if (!usesScatter()) {
+    const encoding = markerEncodings[mode];
     const category = card[encoding.field];
-    const size = encoding.sizes[encoding.categories.indexOf(category)];
+    const size = numeric
+      ? card.coordinates && 6 + 16 * Math.log10(1 + titleEffort(card)) / 3
+      : encoding.sizes[encoding.categories.indexOf(category)];
     button.style.setProperty('--marker-size', (size ?? 5) + 'px');
-    if (!size || category === 'Sin fecha') button.setAttribute('data-marker-unclassified', '');
+    if (!size || (!numeric && category === 'Sin fecha')) button.setAttribute('data-marker-unclassified', '');
     const due = Date.parse(card.due);
     if (Number.isFinite(due)) {
       const deadline = node('time', 'task-deadline', compactDateFormat.format(due));
@@ -682,12 +685,7 @@ function render() {
   $('filter-summary').textContent = selection.size === 1 && lists.length > 1
     ? lists.find(list => selection.has(list.id)).name
     : summary;
-  const subtitle = {
-    coordinate: 'Coordenadas del título',
-    effort: numeric ? 'Y del título × esfuerzo' : 'Prioridad × esfuerzo',
-    urgency: numeric ? 'Y del título × urgencia' : 'Prioridad × urgencia',
-  };
-  $('subtitle').textContent = tr(subtitle[mode]);
+  $('subtitle').textContent = tr(mode === 'effort' ? 'Prioridad × esfuerzo' : 'Prioridad × urgencia');
 
   const search = M.norm($('search').value);
   const items = M.tasks(cards, lists, new Date(), settings)
@@ -699,7 +697,7 @@ function render() {
     [items.length, items.length === 1 ? 'tarjeta' : 'tarjetas'],
   ];
   if (numeric) {
-    if (mode !== 'coordinate') totals.push([items.filter(card => !card.coordinates).length, 'Sin código válido']);
+    if (!usesScatter()) totals.push([items.filter(card => !card.coordinates).length, 'Sin código válido']);
   } else {
     totals.push(
       [items.filter(card => card.priority === M.priorities[0]).length, 'prioritarias'],
@@ -713,13 +711,13 @@ function render() {
     stat.append(node('strong', '', String(total)), document.createTextNode(' ' + tr(label)));
     stats.append(stat);
   }
-  if (markerEncodings[mode]) stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
+  if (!usesScatter()) stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
 
   closeDetail();
   const formatDate = new Intl.DateTimeFormat(settings.lang, {
     timeZone, day: 'numeric', month: 'short', year: 'numeric',
   });
-  if (mode === 'coordinate') {
+  if (usesScatter()) {
     renderScatter(items, formatDate);
     return;
   }
@@ -743,7 +741,7 @@ function render() {
   };
   const header = node('div', 'matrix-head');
   header.setAttribute('role', 'row');
-  const corner = node('div', 'matrix-heading corner', numeric ? 'Y ↓ / X →' : tr('PRIORIDAD'));
+  const corner = node('div', 'matrix-heading corner', tr('PRIORIDAD'));
   corner.setAttribute('role', 'columnheader');
   header.append(corner);
   cols.forEach((col, i) => {
@@ -878,7 +876,6 @@ async function load() {
 
 $('urgency').addEventListener('click', () => setMode('urgency'));
 $('effort').addEventListener('click', () => setMode('effort'));
-$('coordinate-x').addEventListener('click', () => setMode('coordinate'));
 $('scatter-fit').addEventListener('click', () => {
   fitScatterToData = !fitScatterToData;
   render();

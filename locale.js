@@ -10,14 +10,13 @@ const MatrixLocale = (() => {
     'Agrupar por lista': 'Group by list',
     'Colores por lista': 'List colors',
     'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código en título': 'Title code',
-    'Coordenada X': 'X coordinate', 'Coordenadas del título': 'Title coordinates',
+    'Esfuerzo (log)': 'Effort (log)',
     'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data',
     'No hay tarjetas con coordenadas válidas.': 'No cards have valid coordinates.',
     'Tarjetas en este punto': 'Cards at this point',
-    'Y del título × urgencia': 'Title Y × urgency', 'Y del título × esfuerzo': 'Title Y × effort',
     'Sin código válido': 'No valid code',
-    'Usa (Y,X) al principio del título. Y va de 0 a 9 y X de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe':
-      'Start the title with (Y,X). Y ranges from 0 to 9 and X from 0 to 999. Use a decimal point. Example: (8.5,120.25) Prepare report',
+    'Usa (prioridad,esfuerzo) al principio del título. La prioridad va de 0 a 9 y el esfuerzo de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe':
+      'Start the title with (priority,effort). Priority ranges from 0 to 9 and effort from 0 to 999. Use a decimal point. Example: (8.5,120.25) Prepare report',
     'Filas anteriores': 'Previous rows', 'Filas siguientes': 'Next rows',
     'Columnas anteriores': 'Previous columns', 'Columnas siguientes': 'Next columns',
     'Filas': 'Rows', 'Columnas': 'Columns', 'de': 'of',
