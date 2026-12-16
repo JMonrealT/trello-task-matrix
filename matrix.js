@@ -8,6 +8,7 @@ const settingsKey = 'matrixSettings';
 const demoColorsKey = 'trello-task-matrix-demo-list-colors';
 const apiKeyStorage = 'trello-task-matrix-public-api-key';
 const validKey = value => /^[a-f0-9]{32}$/i.test(value ?? '');
+const validColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
 const cardFields = 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos';
 const cardPageSize = 1000;
 const categories = [...M.priorities, ...M.efforts];
@@ -60,12 +61,13 @@ function readSettings(saved) {
     if (typeof label === 'string' && label.trim()) labels[category] = label.trim();
   }
   const listColors = Object.fromEntries(Object.entries(saved?.listColors ?? {})
-    .filter(([, color]) => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)));
+    .filter(([, color]) => validColor(color)));
   return {
     lang: ['es', 'en'].includes(saved?.lang) ? saved.lang : initialLanguage,
     labels,
     hidden: Array.isArray(saved?.hidden) ? saved.hidden.filter(name => typeof name === 'string' && name.trim()) : [],
     listColors,
+    groupByList: saved?.groupByList === true,
   };
 }
 
@@ -126,20 +128,33 @@ function updateListColorFields() {
   previewListColors = undefined;
   $('list-color-settings').hidden = !lists.length;
   const fields = lists.map(list => {
-    const label = node('label');
-    const input = node('input');
-    input.type = 'color';
-    input.name = list.id;
-    input.value = listColor(list.id);
-    label.append(node('span', '', list.name), input);
-    return label;
+    const field = node('div', 'list-color-field');
+    const picker = node('input');
+    const hex = node('input', 'list-color-hex');
+    picker.type = 'color';
+    picker.name = list.id;
+    picker.value = listColor(list.id);
+    picker.setAttribute('aria-label', list.name);
+    hex.type = 'text';
+    hex.value = picker.value;
+    hex.pattern = '#[A-Fa-f0-9]{6}';
+    hex.required = true;
+    hex.maxLength = 7;
+    hex.spellcheck = false;
+    hex.setAttribute('aria-label', tr('Color hexadecimal') + ' · ' + list.name);
+    picker.addEventListener('input', () => { hex.value = picker.value; });
+    hex.addEventListener('input', () => {
+      if (validColor(hex.value)) picker.value = hex.value.toLowerCase();
+    });
+    field.append(node('span', '', list.name), picker, hex);
+    return field;
   });
   $('list-color-options').replaceChildren(...fields);
 }
 
 function readListColorFields() {
   const listColors = {...settings.listColors};
-  for (const input of $('list-color-options').querySelectorAll('input')) {
+  for (const input of $('list-color-options').querySelectorAll('input[type=color]')) {
     if (input.value === defaultListColors.get(input.name)) delete listColors[input.name];
     else listColors[input.name] = input.value;
   }
@@ -158,6 +173,7 @@ async function saveSettings(event) {
     labels: Object.fromEntries([...$('label-options').querySelectorAll('input')].map((input, i) => [categories[i], input.value])),
     hidden: $('hidden-lists').value.split('\n'),
     listColors,
+    groupByList,
   });
   localize();
   render();
@@ -859,6 +875,7 @@ async function load() {
           const saved = await t.get('board', 'private', settingsKey).catch(() => undefined);
           if (saved) {
             settings = readSettings(saved);
+            setGrouping(settings.groupByList);
             localize();
           }
         }
@@ -915,9 +932,13 @@ $('scatter-review').addEventListener('click', event => {
   showDetail($('scatter-review'), null, scatter.formatDate, true, scatter.invalid, tr('Sin código válido'));
   if (event.detail === 0) $('detail-close').focus({preventScroll: true});
 });
+function setGrouping(value) {
+  groupByList = value;
+  $('group-lists').setAttribute('aria-pressed', String(value));
+}
+
 $('group-lists').addEventListener('click', () => {
-  groupByList = !groupByList;
-  $('group-lists').setAttribute('aria-pressed', String(groupByList));
+  setGrouping(!groupByList);
   render();
 });
 $('labels-mode').addEventListener('click', () => setClassification(false));
@@ -948,7 +969,8 @@ $('trello-replace-key').addEventListener('click', () => {
   $('trello-api-key').focus();
 });
 $('settings-form').addEventListener('submit', saveSettings);
-$('list-color-options').addEventListener('input', () => {
+$('list-color-options').addEventListener('input', event => {
+  if (event.target.type === 'text' && !validColor(event.target.value)) return;
   previewListColors = readListColorFields();
   render();
 });

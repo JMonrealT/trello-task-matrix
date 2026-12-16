@@ -11,6 +11,7 @@ const MatrixLocale = (() => {
     'Colores por lista': 'List colors',
     'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código': 'Code',
     'Esfuerzo (log)': 'Effort (log)',
+    'Color hexadecimal': 'Hex color',
     'Color · prioridad del código': 'Color · priority from title code',
     'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data',
     'No hay tarjetas con coordenadas válidas.': 'No cards have valid coordinates.',

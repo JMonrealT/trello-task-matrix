@@ -409,7 +409,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=continuous-urgency', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=saved-list-palette', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
@@ -450,16 +450,22 @@ async function serve(context, sdkBody) {
     await planningColor.fill('#aa2266');
     assert.equal(await markerColor(), 'rgb(170, 34, 102)');
     await settingsMenu.click();
-    assert.equal(await markerColor(), originalColor);
+    await live.waitForFunction(color => {
+      const marker = document.querySelector('.task[aria-label="Visible card"]');
+      return marker && getComputedStyle(marker, '::before').backgroundColor === color;
+    }, originalColor);
     await settingsMenu.click();
     await live.getByLabel('Important', {exact: true}).fill('High impact');
-    await planningColor.fill('#338855');
+    const planningHex = live.getByRole('textbox',{name:'Hex color · Planning'});
+    await planningHex.fill('#338855');
+    assert.equal(await planningColor.inputValue(), '#338855');
     assert.equal(await markerColor(), 'rgb(51, 136, 85)');
     await live.getByRole('button', {name: 'Save', exact: true}).click();
     await live.getByText('Settings saved.', {exact: true}).waitFor();
     await live.locator('.row-label').filter({hasText: 'Check priority'}).waitFor({state: 'detached'});
     assert.match(await live.locator('.matrix-row').filter({hasText: 'Custom priority card'}).innerText(), /^Important/);
 
+    await live.getByRole('button', {name:'Group by list'}).click();
     const beforeExclusion = apiRequests.length;
     await live.getByLabel('Additional lists to exclude, one per line').fill('Support');
     await live.getByLabel('Language', {exact: true}).selectOption('es');
@@ -471,7 +477,7 @@ async function serve(context, sdkBody) {
     assert.equal(await live.locator('html').getAttribute('lang'), 'es');
     assert.equal(await live.locator('.task').count(), 1);
     assert.equal(await markerColor(), 'rgb(51, 136, 85)');
-    await live.getByRole('button', {name:'Agrupar por lista'}).click();
+    assert.equal(await live.getByRole('button', {name:'Agrupar por lista'}).getAttribute('aria-pressed'), 'true');
     const persistedGroup = live.locator('.list-group').filter({hasText:'Planning'});
     assert.equal(await listColor(persistedGroup), '#338855');
     assert.equal(await persistedGroup.locator('.task').evaluate(node => getComputedStyle(node, '::before').backgroundColor), 'rgb(51, 136, 85)');
