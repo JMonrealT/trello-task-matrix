@@ -6,9 +6,11 @@ Power-Up gratuito con código fuente público para organizar las tarjetas visibl
 
 Las tarjetas se distribuyen por el espacio disponible de su celda. Una tarjeta sola queda centrada. En una vista densa pueden verse como puntos. Si una celda contiene más tarjetas de las que caben, pulsa su grupo para desplegarlas. Pasa el puntero sobre una tarjeta para ver su ficha temporalmente. Al pulsar una tarjeta se fija su ficha y se abre el editor de Trello en otra pestaña. La matriz conserva sus opciones y puedes pulsar **Actualizar** al volver para ver los cambios.
 
+En las vistas de **Urgencia** y **Esfuerzo**, las tarjetas con vencimiento muestran la fecha junto al punto, en formato corto (por ejemplo, **5/1**).
+
 Con **Urgencia** en el eje horizontal, el punto crece con el esfuerzo, de **<1 h** a **>6 h**, y en cada celda se muestran primero las tareas ligeras. Con **Esfuerzo** en el eje horizontal, el punto crece con la urgencia del vencimiento y las tarjetas más urgentes aparecen primero. Un punto pequeño y hueco indica que falta el dato que determina el tamaño. Las tarjetas sin estimación o sin fecha se sitúan al final en la vista correspondiente.
 
-Activa **Agrupar por lista** para reunir las tarjetas de cada lista en un recuadro con su nombre. Cada grupo conserva el orden que corresponde al eje. Si falta espacio, pulsa el nombre del grupo o el recuento de la celda para ver sus tarjetas.
+Activa **Agrupar por lista** para reunir las tarjetas de cada lista en un recuadro con su nombre y color. Personaliza los colores en **Configuración → Colores por lista** y pulsa **Guardar**. Trello guarda los colores para tu usuario y tablero, y los aplica también a la leyenda y los puntos del gráfico de coordenadas. Cada grupo conserva el orden que corresponde al eje. Si falta espacio, las filas crecen y puedes desplazarte por la matriz para ver todos los puntos.
 
 ### Etiquetas
 
@@ -21,13 +23,13 @@ La prioridad ocupa el eje vertical. Puedes alternar el eje horizontal entre urge
 - Se omiten las tarjetas archivadas, las marcadas como completadas y las listas **HECHO**, **CREDENCIALES**, **PANEL DE CONTROL** e **INFORMACIÓN**. También se excluyen **Done**, **Credentials** y **Control panel**.
 - En **Configuración** puedes elegir el idioma, asignar tus etiquetas a las categorías y añadir listas excluidas por nombre. Los ajustes se guardan en Trello para tu usuario y tablero.
 
-### Código en título
+### Código
 
-Escribe un código `(Y,X)` al principio del título de la tarjeta, por ejemplo `(8.5,120.25) Preparar informe`. **Y** va de **0 a 9**, con los valores mayores arriba. **X** va de **0 a 999** y aumenta hacia la derecha. Usa coma para separar las coordenadas y punto para los decimales. Los ceros finales no cambian la posición.
+Elige **Código** para tomar la prioridad y el esfuerzo del prefijo de cada tarjeta. Escribe `(prioridad,esfuerzo)`, por ejemplo `(8.5,120.25) Preparar informe`. La prioridad va de **0 a 9**, con los valores mayores arriba. El esfuerzo va de **0 a 999**. Usa coma para separar ambos valores y punto para los decimales. Los ceros finales no cambian la posición.
 
-Con **Coordenada X** se muestra un gráfico de dispersión. La vista incluye todas las tarjetas filtradas con un código válido. El eje X usa log₁₀(1 + X) para conservar el cero y las etiquetas muestran los valores originales. El eje Y es lineal. Pulsa **Ajustar a los datos** para acercar la escala al área ocupada por los puntos. Si varias tarjetas tienen las mismas coordenadas exactas, aparecen como puntos individuales en un anillo alrededor de la posición compartida. Cada punto conserva su acceso directo a la tarjeta. Con **Agrupar por lista**, los colores y la leyenda identifican las listas manteniendo las posiciones. Las tarjetas sin coordenadas válidas se pueden abrir desde **Sin código válido**.
+Con **Esfuerzo** en el eje horizontal se muestra un gráfico de dispersión para las tarjetas filtradas con un código válido. El eje horizontal usa log₁₀(1 + esfuerzo) para conservar el cero y muestra los valores originales. El eje vertical de prioridad es lineal. La escala se ajusta por defecto al área ocupada por los puntos. Pulsa **Ajustar a los datos** para alternar entre la escala ajustada y la completa. Si varias tarjetas tienen los mismos valores exactos, aparecen como puntos individuales en un anillo alrededor de la posición compartida. Con **Agrupar por lista**, los colores y la leyenda identifican las listas manteniendo las posiciones. Las tarjetas sin código válido se pueden abrir desde **Sin código válido**.
 
-Si eliges **Urgencia** o **Esfuerzo**, se conserva la coordenada Y como fila y las columnas pasan a ser categorías. Las tarjetas sin prefijo válido aparecen en la fila **Sin código válido**, en la categoría que corresponda. Si hay muchas filas, puedes recorrerlas por páginas.
+Con **Urgencia**, la prioridad del título determina la fila, la fecha de vencimiento determina la columna y el esfuerzo del título determina el tamaño del punto. Las tarjetas sin prefijo válido aparecen en la fila **Sin código válido**. Si hay muchas filas, puedes recorrerlas por páginas. Al alternar entre **Etiquetas** y **Código**, se conserva el eje horizontal seleccionado.
 
 ## Instalación privada
 

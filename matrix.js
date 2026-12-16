@@ -5,11 +5,13 @@ const $ = id => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const demo = query.get('demo') === '1';
 const settingsKey = 'matrixSettings';
+const demoColorsKey = 'trello-task-matrix-demo-list-colors';
 const apiKeyStorage = 'trello-task-matrix-public-api-key';
 const validKey = value => /^[a-f0-9]{32}$/i.test(value ?? '');
 const cardFields = 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos';
 const cardPageSize = 1000;
 const categories = [...M.priorities, ...M.efforts];
+const timeZone = 'Europe/Madrid';
 const initialLanguage = MatrixLocale.language(query.get('lang') || navigator.language);
 const staticText = [...document.querySelectorAll('[data-text]')].map(element => [element, element.textContent]);
 const shortEffort = ['<1 h', '1–2 h', '2–6 h', '>6 h', M.invalidEffort];
@@ -20,16 +22,19 @@ const markerEncodings = {
 
 let t, lists = [], cards = [], selection = new Set(), mode = 'urgency', loaded = false;
 let apiKey = '', restApi;
-let settings = { lang: initialLanguage, labels: {}, hidden: [] };
+let settings = readSettings();
+let compactDateFormat;
+let defaultListColors = new Map();
 let numeric = false, groupByList = false;
-let labelAxis = 'urgency', titleAxis = 'coordinate';
 const pages = {row: 0, column: 0};
 const pageSize = {row: 12, column: 8};
 let lanes = [], detail, hideTimer;
-let scatter = null, fitScatterToData = false;
+let scatter = null, fitScatterToData = true;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);
+const usesScatter = () => numeric && mode === 'effort';
+const titleEffort = card => card.coordinates ? Number(card.coordinates.x) : Infinity;
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -44,15 +49,38 @@ function readSettings(saved) {
     const label = saved?.labels?.[category];
     if (typeof label === 'string' && label.trim()) labels[category] = label.trim();
   }
+  const listColors = Object.fromEntries(Object.entries(saved?.listColors ?? {})
+    .filter(([, color]) => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)));
   return {
     lang: ['es', 'en'].includes(saved?.lang) ? saved.lang : initialLanguage,
     labels,
     hidden: Array.isArray(saved?.hidden) ? saved.hidden.filter(name => typeof name === 'string' && name.trim()) : [],
+    listColors,
   };
+}
+
+function defaultListColor(index) {
+  // Convert the HSL palette to hex for native color inputs.
+  const hue = ((217 + index * 137.5) % 360) / 30;
+  const lightness = 0.43;
+  const amplitude = 0.67 * lightness;
+  const channel = offset => {
+    const position = (offset + hue) % 12;
+    const value = lightness - amplitude * Math.max(-1, Math.min(position - 3, 9 - position, 1));
+    return Math.round(value * 255).toString(16).padStart(2, '0');
+  };
+  return '#' + [0, 8, 4].map(channel).join('');
+}
+
+function listColor(id) {
+  return settings.listColors[id] ?? defaultListColors.get(id);
 }
 
 function localize() {
   document.documentElement.lang = settings.lang;
+  compactDateFormat = new Intl.DateTimeFormat(settings.lang, {
+    timeZone, day: 'numeric', month: 'numeric',
+  });
   document.title = tr('Matriz de tareas');
   for (const [element, text] of staticText) element.textContent = tr(text);
   $('axis').setAttribute('aria-label', tr('Eje horizontal'));
@@ -80,19 +108,40 @@ function updateSettingsForm() {
   $('settings').hidden = false;
 }
 
+function updateListColorFields() {
+  $('list-color-settings').hidden = !lists.length;
+  const fields = lists.map(list => {
+    const label = node('label');
+    const input = node('input');
+    input.type = 'color';
+    input.name = list.id;
+    input.value = listColor(list.id);
+    label.append(node('span', '', list.name), input);
+    return label;
+  });
+  $('list-color-options').replaceChildren(...fields);
+}
+
 async function saveSettings(event) {
   event.preventDefault();
   if ($('refresh').disabled) return;
   const button = $('save-settings');
   button.disabled = true;
+  const listColors = {...settings.listColors};
+  for (const input of $('list-color-options').querySelectorAll('input')) {
+    if (input.value === defaultListColors.get(input.name)) delete listColors[input.name];
+    else listColors[input.name] = input.value;
+  }
   settings = readSettings({
     lang: $('language').value,
     labels: Object.fromEntries([...$('label-options').querySelectorAll('input')].map((input, i) => [categories[i], input.value])),
     hidden: $('hidden-lists').value.split('\n'),
+    listColors,
   });
   localize();
   try {
-    if (!demo) await t.set('board', 'private', settingsKey, settings);
+    if (demo) localStorage.setItem(demoColorsKey, JSON.stringify(settings.listColors));
+    else await t.set('board', 'private', settingsKey, settings);
     $('settings-status').textContent = tr('Configuración guardada.');
   } catch {
     $('settings-status').textContent = tr('En esta sesión se aplicarán los cambios, pero Trello no los ha guardado.');
@@ -157,10 +206,7 @@ function selectAll(value) {
 
 function setMode(value) {
   mode = value;
-  if (numeric) titleAxis = mode;
-  else labelAxis = mode;
   pages.column = 0;
-  $('coordinate-x').setAttribute('aria-pressed', String(mode === 'coordinate'));
   $('effort').setAttribute('aria-pressed', String(mode === 'effort'));
   $('urgency').setAttribute('aria-pressed', String(mode === 'urgency'));
   render();
@@ -170,10 +216,8 @@ function setClassification(useCoordinates) {
   numeric = useCoordinates;
   $('labels-mode').setAttribute('aria-pressed', String(!numeric));
   $('coordinates-mode').setAttribute('aria-pressed', String(numeric));
-  $('coordinate-x').hidden = !numeric;
-  $('coordinate-help').hidden = !numeric;
   pages.row = pages.column = 0;
-  setMode(numeric ? titleAxis : labelAxis);
+  render();
 }
 
 function pageOf(values, axis) {
@@ -319,8 +363,10 @@ function cardControl(card, className, label) {
 }
 
 function orderedCards(cards) {
+  if (numeric) {
+    return [...cards].sort((a, b) => titleEffort(a) - titleEffort(b));
+  }
   const scale = markerEncodings[mode];
-  if (!scale) return cards;
   const rank = card => {
     const index = scale.categories.indexOf(card[scale.field]);
     return index < 0 ? scale.categories.length : index;
@@ -331,7 +377,7 @@ function orderedCards(cards) {
 function splitByList(cards) {
   const groups = new Map();
   for (const card of cards) {
-    if (!groups.has(card.listId)) groups.set(card.listId, {name: card.list, cards: []});
+    if (!groups.has(card.listId)) groups.set(card.listId, {id: card.listId, name: card.list, cards: []});
     groups.get(card.listId).cards.push(card);
   }
   return [...groups.values()];
@@ -355,14 +401,16 @@ function showDetail(anchor, card, formatDate, pinned, group = null, groupName = 
     const deadline = card.due && Number.isFinite(Date.parse(card.due))
       ? formatDate.format(new Date(card.due))
       : tr('Sin fecha');
-    const effort = card.effort === M.invalidEffort ? tr(card.effort) : shortEffort[M.efforts.indexOf(card.effort)];
+    const effort = numeric ? card.coordinates?.x ?? tr('Sin código válido')
+      : card.effort === M.invalidEffort ? tr(card.effort) : shortEffort[M.efforts.indexOf(card.effort)];
+    const priority = numeric ? card.coordinates?.y ?? tr('Sin código válido') : tr(card.priority);
     const fields = node('dl', 'detail-fields');
     for (const [label, value] of [
-      ['Lista', card.list], ['Prioridad', tr(card.priority)], ['Vencimiento', deadline], ['Esfuerzo', effort],
+      ['Lista', card.list], ['Prioridad', priority], ['Vencimiento', deadline], ['Esfuerzo', effort],
     ]) fields.append(node('dt', '', tr(label)), node('dd', '', value));
     body.replaceChildren(fields);
   } else {
-    $('detail-title').textContent = groupName ?? tr(mode === 'coordinate' ? 'Tarjetas en este punto' : 'Tarjetas de esta celda');
+    $('detail-title').textContent = groupName ?? tr(usesScatter() ? 'Tarjetas en este punto' : 'Tarjetas de esta celda');
     const sections = groupByList && !groupName ? splitByList(group) : [{cards: group}];
     body.replaceChildren();
     for (const section of sections) {
@@ -391,13 +439,22 @@ function cardButton(card, formatDate) {
   button.setAttribute('aria-label', card.name);
   button.setAttribute('aria-controls', 'card-detail');
   button.setAttribute('aria-expanded', 'false');
-  button.setAttribute('data-priority', String(M.priorities.indexOf(card.priority)));
-  const encoding = markerEncodings[mode];
-  if (encoding) {
+  if (!numeric) button.setAttribute('data-priority', String(M.priorities.indexOf(card.priority)));
+  if (!usesScatter()) {
+    const encoding = markerEncodings[mode];
     const category = card[encoding.field];
-    const size = encoding.sizes[encoding.categories.indexOf(category)];
+    const size = numeric
+      ? card.coordinates && 6 + 16 * Math.log10(1 + titleEffort(card)) / 3
+      : encoding.sizes[encoding.categories.indexOf(category)];
     button.style.setProperty('--marker-size', (size ?? 5) + 'px');
-    if (!size || category === 'Sin fecha') button.setAttribute('data-marker-unclassified', '');
+    if (!size || (!numeric && category === 'Sin fecha')) button.setAttribute('data-marker-unclassified', '');
+    const due = Date.parse(card.due);
+    if (Number.isFinite(due)) {
+      const deadline = node('time', 'task-deadline', compactDateFormat.format(due));
+      deadline.setAttribute('datetime', new Date(due).toISOString());
+      button.setAttribute('aria-description', tr('Vencimiento') + ': ' + formatDate.format(due));
+      button.append(deadline);
+    }
   }
   button.append(node('span', 'task-name', M.compactTitle(card.name)));
   button.addEventListener('pointerenter', event => {
@@ -423,14 +480,14 @@ function cardStack(cards, formatDate) {
   return stack;
 }
 
-function clusterButton(cards, formatDate, className, label, name = null) {
-  const button = node('button', className, label);
+function clusterButton(cards, formatDate) {
+  const button = node('button', 'task-cluster', String(cards.length));
   button.type = 'button';
   button.hidden = true;
   button.setAttribute('aria-controls', 'card-detail');
   button.setAttribute('aria-expanded', 'false');
   button.addEventListener('click', event => {
-    showDetail(button, null, formatDate, true, cards, name);
+    showDetail(button, null, formatDate, true, cards);
     if (event.detail === 0) $('detail-close').focus({preventScroll: true});
   });
   return button;
@@ -438,19 +495,18 @@ function clusterButton(cards, formatDate, className, label, name = null) {
 
 function listGroups(cards, formatDate) {
   const container = node('div', 'list-groups');
-  const groups = splitByList(cards).map(({name, cards}) => {
+  const groups = splitByList(cards).map(({id, name, cards}) => {
     const element = node('div', 'list-group');
     element.setAttribute('role', 'group');
     element.setAttribute('aria-label', name);
+    element.style.setProperty('--list-color', listColor(id));
     const title = name + ' · ' + cards.length;
     const label = node('span', 'list-group-label', title);
     label.title = name;
     const stack = cardStack(cards, formatDate);
-    const summary = clusterButton(cards, formatDate, 'list-group-toggle', title, name);
-    summary.setAttribute('aria-label', name + ' · ' + count(cards.length, 'tarjeta', 'tarjetas'));
-    element.append(label, stack, summary);
+    element.append(label, stack);
     container.append(element);
-    return {element, label, stack, summary, count: cards.length};
+    return {element, stack, count: cards.length};
   });
   return {container, groups};
 }
@@ -482,19 +538,21 @@ function fitMatrix() {
   const axis = map.firstElementChild.firstElementChild.offsetWidth;
   const width = (stage.clientWidth - axis) / cells - (groupByList ? 16 : 8);
   const budget = stage.clientHeight - map.firstElementChild.offsetHeight - 3 * lanes.length;
+  const cellHeaderHeight = groupByList ? 22 : 20;
   const total = sizes => sizes.reduce((sum, size) => sum + size, 0);
-  const rowSizes = (columns, height) => lanes.map(lane => Math.max(34, 20 + Math.max(...lane.cells.map(cell =>
+  const rowSizes = (columns, height) => lanes.map(lane => Math.max(34, cellHeaderHeight + Math.max(...lane.cells.map(cell =>
     cell.groups
       ? total(groupSizes(cell.groups, columns, height)) + groupGap * (cell.groups.length - 1)
       : cardRowsHeight(cell.count, columns, height)))));
 
-  const labelColumns = Math.max(1, Math.floor(width / 86));
+  const labelColumns = Math.max(1, Math.floor(width / 110));
   const labelSizes = rowSizes(labelColumns, 31);
-  const labelsFit = width >= 62 && total(labelSizes) <= budget;
-  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 30));
+  const labelsFit = width >= 92 && total(labelSizes) <= budget;
+  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 35));
   const cardHeight = labelsFit ? 31 : 28;
   const sizes = labelsFit ? labelSizes : rowSizes(columns, cardHeight);
-  const clustered = total(sizes) > budget;
+  // Grouped rows can grow inside the scrollable matrix to keep their cards visible.
+  const clustered = !groupByList && total(sizes) > budget;
   const rowHeight = Math.max(34, Math.floor(budget / lanes.length));
   const aspect = labelsFit ? 2 : 1;
 
@@ -505,7 +563,7 @@ function fitMatrix() {
   const laneHeights = lanes.map(lane => clustered ? rowHeight : lane.element.clientHeight);
 
   lanes.forEach((lane, i) => {
-    const height = Math.max(cardHeight, laneHeights[i] - 20);
+    const height = Math.max(cardHeight, laneHeights[i] - cellHeaderHeight);
     for (const cell of lane.cells) {
       if (cell.stack) {
         const fits = fitStack(cell.stack, cell.count, columns, width, height, cardHeight, aspect);
@@ -516,29 +574,16 @@ function fitMatrix() {
       } else if (cell.groups) {
         const sizes = groupSizes(cell.groups, columns, cardHeight);
         const gaps = groupGap * (sizes.length - 1);
-        const spare = height - total(sizes) - gaps;
-        const compact = spare < 0;
-        cell.container.hidden = compact && cell.groups.length * groupHeaderHeight + gaps > height;
-        cell.cluster.hidden = !cell.container.hidden;
+        const spare = Math.max(0, height - total(sizes) - gaps);
         cell.groups.forEach((g, index) => {
-          g.label.hidden = compact;
-          g.stack.hidden = compact;
-          g.summary.hidden = !compact;
-          g.element.style.setProperty('--list-height', (compact ? groupHeaderHeight : sizes[index]) + 'px');
-          if (!compact) {
-            const space = sizes[index] - groupHeaderHeight + spare / sizes.length;
-            fitStack(g.stack, g.count, columns, width, space, cardHeight, aspect);
-          }
+          g.element.style.setProperty('--list-height', sizes[index] + 'px');
+          const space = sizes[index] - groupHeaderHeight + spare / sizes.length;
+          fitStack(g.stack, g.count, columns, width, space, cardHeight, aspect);
         });
       }
     }
   });
   positionDetail();
-}
-
-function listColor(card) {
-  const hue = (217 + card.listIndex * 137.5) % 360;
-  return 'light-dark(hsl(' + hue + ' 64% 38%), hsl(' + hue + ' 80% 73%))';
 }
 
 function renderScatter(items, formatDate) {
@@ -559,7 +604,7 @@ function renderScatter(items, formatDate) {
   key.hidden = !groupByList || !valid.length;
   const entries = groupByList ? splitByList(valid).map(group => {
     const item = node('span', 'scatter-key-item', group.name);
-    item.style.setProperty('--list-color', listColor(group.cards[0]));
+    item.style.setProperty('--list-color', listColor(group.id));
     return item;
   }) : [];
   key.replaceChildren(...entries);
@@ -586,7 +631,7 @@ function drawScatter() {
   );
   const scatterCard = card => {
     const control = cardButton(card, scatter.formatDate);
-    if (groupByList) control.style.setProperty('--list-color', listColor(card));
+    if (groupByList) control.style.setProperty('--list-color', listColor(card.listId));
     return control;
   };
   const points = marks.map(({x, y, cards}) => {
@@ -639,12 +684,7 @@ function render() {
   $('filter-summary').textContent = selection.size === 1 && lists.length > 1
     ? lists.find(list => selection.has(list.id)).name
     : summary;
-  const subtitle = {
-    coordinate: 'Coordenadas del título',
-    effort: numeric ? 'Y del título × esfuerzo' : 'Prioridad × esfuerzo',
-    urgency: numeric ? 'Y del título × urgencia' : 'Prioridad × urgencia',
-  };
-  $('subtitle').textContent = tr(subtitle[mode]);
+  $('subtitle').textContent = tr(mode === 'effort' ? 'Prioridad × esfuerzo' : 'Prioridad × urgencia');
 
   const search = M.norm($('search').value);
   const items = M.tasks(cards, lists, new Date(), settings)
@@ -656,7 +696,7 @@ function render() {
     [items.length, items.length === 1 ? 'tarjeta' : 'tarjetas'],
   ];
   if (numeric) {
-    if (mode !== 'coordinate') totals.push([items.filter(card => !card.coordinates).length, 'Sin código válido']);
+    if (!usesScatter()) totals.push([items.filter(card => !card.coordinates).length, 'Sin código válido']);
   } else {
     totals.push(
       [items.filter(card => card.priority === M.priorities[0]).length, 'prioritarias'],
@@ -670,13 +710,13 @@ function render() {
     stat.append(node('strong', '', String(total)), document.createTextNode(' ' + tr(label)));
     stats.append(stat);
   }
-  if (markerEncodings[mode]) stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
+  if (!usesScatter()) stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
 
   closeDetail();
   const formatDate = new Intl.DateTimeFormat(settings.lang, {
-    timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric',
+    timeZone, day: 'numeric', month: 'short', year: 'numeric',
   });
-  if (mode === 'coordinate') {
+  if (usesScatter()) {
     renderScatter(items, formatDate);
     return;
   }
@@ -700,7 +740,7 @@ function render() {
   };
   const header = node('div', 'matrix-head');
   header.setAttribute('role', 'row');
-  const corner = node('div', 'matrix-heading corner', numeric ? 'Y ↓ / X →' : tr('PRIORIDAD'));
+  const corner = node('div', 'matrix-heading corner', tr('PRIORIDAD'));
   corner.setAttribute('role', 'columnheader');
   header.append(corner);
   cols.forEach((col, i) => {
@@ -739,8 +779,8 @@ function render() {
           cell.append(contents.stack);
         }
       }
-      if (cards.length > 1 || (cards.length && groupByList)) {
-        const cluster = clusterButton(cards, formatDate, 'task-cluster', String(cards.length));
+      if (!groupByList && cards.length > 1) {
+        const cluster = clusterButton(cards, formatDate);
         cluster.setAttribute('aria-label', count(cards.length, 'tarjeta', 'tarjetas') + ' · ' + tr(row) + ' · ' + tr(col));
         contents.cluster = cluster;
         cell.append(cluster);
@@ -760,9 +800,16 @@ async function load() {
   button.disabled = true;
   $('notice').hidden = true;
   try {
-    let active, boardCards;
+    let active, boardLists, boardCards;
     if (demo) {
-      const [boardLists, demoCards] = demoData();
+      if (!loaded) {
+        try {
+          const listColors = JSON.parse(localStorage.getItem(demoColorsKey));
+          settings = readSettings({...settings, listColors});
+        } catch { /* The demo can run without browser storage. */ }
+      }
+      const [demoLists, demoCards] = demoData();
+      boardLists = demoLists;
       active = M.activeLists(boardLists, settings.hidden);
       const allowed = new Set(active.map(list => list.id));
       boardCards = demoCards.filter(card => allowed.has(card.idList));
@@ -785,7 +832,7 @@ async function load() {
           }
         }
       }
-      const boardLists = await t.lists('id', 'name');
+      boardLists = await t.lists('id', 'name');
       if (!Array.isArray(boardLists) || boardLists.some(list => typeof list?.name !== 'string')) {
         throw new Error('Missing Trello list metadata');
       }
@@ -807,8 +854,10 @@ async function load() {
       ? new Set([...allowed].filter(id => selection.has(id)))
       : new Set(allowed);
     lists = active;
+    defaultListColors = new Map(M.activeLists(boardLists).map((list, index) => [list.id, defaultListColor(index)]));
     cards = boardCards;
     if (!loaded) updateSettingsForm();
+    updateListColorFields();
     loaded = true;
     updateLists();
     render();
@@ -826,7 +875,6 @@ async function load() {
 
 $('urgency').addEventListener('click', () => setMode('urgency'));
 $('effort').addEventListener('click', () => setMode('effort'));
-$('coordinate-x').addEventListener('click', () => setMode('coordinate'));
 $('scatter-fit').addEventListener('click', () => {
   fitScatterToData = !fitScatterToData;
   render();
@@ -842,7 +890,22 @@ $('group-lists').addEventListener('click', () => {
   render();
 });
 $('labels-mode').addEventListener('click', () => setClassification(false));
-$('coordinates-mode').addEventListener('click', () => setClassification(true));
+const codeButton = $('coordinates-mode');
+const codeControl = $('code-control');
+codeButton.addEventListener('click', () => setClassification(true));
+codeControl.addEventListener('pointerenter', () => codeControl.removeAttribute('data-help-dismissed'));
+codeControl.addEventListener('pointerleave', () => {
+  if (document.activeElement !== codeButton) codeControl.removeAttribute('data-pointer-focus');
+});
+codeButton.addEventListener('focus', () => {
+  codeControl.removeAttribute('data-help-dismissed');
+  codeControl.setAttribute('data-help-focused', '');
+});
+codeButton.addEventListener('pointerdown', () => codeControl.setAttribute('data-pointer-focus', ''));
+codeButton.addEventListener('blur', () => {
+  codeControl.removeAttribute('data-help-focused');
+  codeControl.removeAttribute('data-pointer-focus');
+});
 for (const axis of ['row', 'column']) {
   $('prev-' + axis).addEventListener('click', () => changePage(axis, -1));
   $('next-' + axis).addEventListener('click', () => changePage(axis, 1));
@@ -875,7 +938,9 @@ $('card-detail').addEventListener('pointerenter', () => clearTimeout(hideTimer))
 $('card-detail').addEventListener('pointerleave', hideTemporaryDetail);
 $('matrix-wrap').addEventListener('scroll', positionDetail);
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && detail) {
+  if (event.key !== 'Escape') return;
+  codeControl.setAttribute('data-help-dismissed', '');
+  if (detail) {
     event.stopPropagation();
     closeDetail(detail.pinned);
   }

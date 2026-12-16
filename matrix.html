@@ -2,25 +2,27 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=log-scatter">
+<link rel="stylesheet" href="./matrix.css?v=code-tooltip">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=log-scatter" defer></script>
-<script src="./model.js?v=log-scatter" defer></script>
-<script src="./scatter.js?v=log-scatter" defer></script><script src="./matrix.js?v=log-scatter" defer></script>
+<script src="./locale.js?v=code-tooltip" defer></script>
+<script src="./model.js?v=hide-empty-undated" defer></script>
+<script src="./scatter.js?v=log-scatter" defer></script><script src="./matrix.js?v=code-tooltip" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
   <div class="controls">
     <div id="classification" class="segmented" role="group" aria-label="Modo de clasificación">
       <button id="labels-mode" aria-pressed="true" type="button" data-text>Etiquetas</button>
-      <button id="coordinates-mode" aria-pressed="false" type="button" data-text>Código en título</button>
+      <div id="code-control" class="code-control">
+        <button id="coordinates-mode" aria-pressed="false" aria-describedby="coordinate-help" type="button" data-text>Código</button>
+        <p id="coordinate-help" class="coordinate-help" role="tooltip" data-text>Usa (prioridad,esfuerzo) al principio del título. La prioridad va de 0 a 9 y el esfuerzo de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe</p>
+      </div>
     </div>
     <div id="axis" class="segmented" role="group" aria-label="Eje horizontal">
-      <button id="coordinate-x" aria-pressed="false" type="button" hidden data-text>Coordenada X</button>
       <button id="urgency" aria-pressed="true" type="button" data-text>Urgencia</button>
       <button id="effort" aria-pressed="false" type="button" data-text>Esfuerzo</button>
     </div>
-    <details class="filter"><summary id="filter-summary">Todas las listas</summary>
+    <details class="filter" name="toolbar-menu"><summary id="filter-summary">Todas las listas</summary>
       <div class="filter-panel">
         <div class="filter-actions"><button id="all" type="button" data-text>Todas</button><button id="none" type="button" data-text>Ninguna</button></div>
         <div id="list-options"></div>
@@ -29,6 +31,29 @@
     <button id="group-lists" type="button" aria-pressed="false" data-text>Agrupar por lista</button>
     <label class="search"><span class="sr-only" data-text>Buscar tarjetas</span><input id="search" type="search" placeholder="Buscar tarjeta"></label>
     <button id="refresh" class="refresh" type="button" data-text>Actualizar</button>
+    <details id="settings" class="settings-menu" name="toolbar-menu" hidden>
+      <summary data-text>Configuración</summary>
+      <div class="settings settings-panel">
+        <form id="settings-form">
+          <label><span id="language-label" data-text>Idioma</span>
+            <select id="language" aria-labelledby="language-label"><option value="es">Español</option><option value="en">English</option></select>
+          </label>
+          <fieldset id="list-color-settings" hidden>
+            <legend data-text>Colores por lista</legend>
+            <div id="list-color-options"></div>
+          </fieldset>
+          <fieldset><legend data-text>Etiquetas de Trello</legend>
+            <p data-text>Deja un campo vacío para usar las etiquetas predeterminadas.</p>
+            <div id="label-options"></div>
+          </fieldset>
+          <label><span data-text>Listas adicionales que se deben excluir, una por línea</span>
+            <textarea id="hidden-lists" rows="3" maxlength="1500"></textarea>
+          </label>
+          <button id="save-settings" type="submit" data-text>Guardar</button>
+          <p id="settings-status" role="status"></p>
+        </form>
+      </div>
+    </details>
   </div>
 </header>
 <main>
@@ -45,25 +70,7 @@
       <button id="trello-replace-key" type="button" hidden data-text>Cambiar clave pública</button>
     </div>
   </details>
-  <details id="settings" class="settings" hidden>
-    <summary data-text>Configuración</summary>
-    <form id="settings-form">
-      <label><span id="language-label" data-text>Idioma</span>
-        <select id="language" aria-labelledby="language-label"><option value="es">Español</option><option value="en">English</option></select>
-      </label>
-      <fieldset><legend data-text>Etiquetas de Trello</legend>
-        <p data-text>Deja un campo vacío para usar las etiquetas predeterminadas.</p>
-        <div id="label-options"></div>
-      </fieldset>
-      <label><span data-text>Listas adicionales que se deben excluir, una por línea</span>
-        <textarea id="hidden-lists" rows="3" maxlength="1500"></textarea>
-      </label>
-      <button id="save-settings" type="submit" data-text>Guardar</button>
-      <p id="settings-status" role="status"></p>
-    </form>
-  </details>
   <div id="stats" class="stats" aria-live="polite">Cargando…</div>
-  <p id="coordinate-help" class="coordinate-help" hidden data-text>Usa (Y,X) al principio del título. Y va de 0 a 9 y X de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe</p>
   <div id="coordinate-pages" class="coordinate-pages" hidden>
     <div id="row-page" hidden><button id="prev-row" type="button" data-text>Filas anteriores</button><span id="row-range"></span><button id="next-row" type="button" data-text>Filas siguientes</button></div>
     <div id="column-page" hidden><button id="prev-column" type="button" data-text>Columnas anteriores</button><span id="column-range"></span><button id="next-column" type="button" data-text>Columnas siguientes</button></div>
@@ -73,13 +80,13 @@
     <div id="matrix" role="table" aria-label="Matriz de tareas"></div>
     <section id="scatter-chart" class="scatter-chart" aria-label="Dispersión de tarjetas" hidden>
       <div class="scatter-toolbar">
-        <button id="scatter-fit" type="button" aria-pressed="false" data-text>Ajustar a los datos</button>
+        <button id="scatter-fit" type="button" aria-pressed="true" data-text>Ajustar a los datos</button>
         <button id="scatter-review" type="button" aria-expanded="false" aria-controls="card-detail" hidden></button>
       </div>
       <div id="scatter-key" class="scatter-key" hidden></div>
       <div id="scatter-plane" class="scatter-plane">
-        <span class="scatter-axis-name scatter-axis-y" aria-hidden="true">Y</span>
-        <span class="scatter-axis-name scatter-axis-x" aria-hidden="true">X (log)</span>
+        <span class="scatter-axis-name scatter-axis-y" aria-hidden="true" data-text>Prioridad</span>
+        <span class="scatter-axis-name scatter-axis-x" aria-hidden="true" data-text>Esfuerzo (log)</span>
         <div id="scatter-ticks" class="scatter-ticks" aria-hidden="true"></div>
         <div id="scatter-points" class="scatter-points"></div>
         <p id="scatter-empty" class="scatter-empty" data-text hidden>No hay tarjetas con coordenadas válidas.</p>

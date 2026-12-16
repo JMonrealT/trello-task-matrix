@@ -7,7 +7,7 @@ class Element {
  setAttribute(k,v){this.attributes[k]=v}
  contains(){return false}
 }
-const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','classification','labels-mode','coordinates-mode','coordinate-help','coordinate-x','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range','trello-access','trello-key-form','trello-authorize','trello-replace-key','detail-open','detail-close','card-detail','group-lists','matrix-wrap','scatter-chart','scatter-fit','scatter-review'].map(x=>[x,new Element('div')]));
+const elements=Object.fromEntries(['refresh','notice','stats','filter-summary','list-options','search','matrix','subtitle','urgency','effort','all','none','axis','settings','settings-form','language','hidden-lists','label-options','list-color-settings','list-color-options','classification','labels-mode','coordinates-mode','code-control','coordinate-pages','row-page','column-page','prev-row','next-row','prev-column','next-column','row-range','column-range','trello-access','trello-key-form','trello-authorize','trello-replace-key','detail-open','detail-close','card-detail','group-lists','matrix-wrap','scatter-chart','scatter-fit','scatter-review'].map(x=>[x,new Element('div')]));
 const doc={documentElement:{},getElementById:id=>elements[id],createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text}),addEventListener(){},querySelector(){return {open:false}},querySelectorAll(){return []}};
 let opened,modalClosed=false;
 const listId = n => String(n).padStart(24, '0');
@@ -22,7 +22,7 @@ const sdk={
 };
 const listCards = new Map([
  [listId(1),{id:'A',name:'Corregir prácticas',idList:listId(1),labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]}],
- [listId(2),{id:'B',name:'Artículo',idList:listId(2),labels:[{name:'Importante'},{name:'Proyecto (2-6h)'}]}]
+ [listId(2),{id:'B',name:'Artículo',idList:listId(2),due:'2026-12-18T12:00:00Z',labels:[{name:'Importante'},{name:'Proyecto (2-6h)'}]}]
 ]);
 const fetch=async (url,options)=>{
  const [,id]=url.pathname.match(/^[/]1[/]lists[/]([^/]+)[/]cards$/);
@@ -49,6 +49,14 @@ const click=(id)=>elements[id].handlers.click();
  assert.equal(firstCellCount.length,24);
  assert.equal(firstCellCount.filter(e=>e.textContent==='1').length,2);
  assert.equal(elements.matrix.children[0].children.length,7);
+ const urgencyHeadings = () => elements.matrix.children[0].children.map(heading=>heading.textContent);
+ assert.ok(urgencyHeadings().includes('Sin fecha'));
+ elements.search.value='Artículo';elements.search.handlers.input();
+ assert.equal(tasks().length,1);
+ assert.ok(!urgencyHeadings().includes('Sin fecha'));
+ assert.equal(urgencyHeadings().length,6);
+ elements.search.value='';elements.search.handlers.input();
+ assert.ok(urgencyHeadings().includes('Sin fecha'));
  click('effort');assert.equal(elements.matrix.children[0].children.length,5);
  click('none');assert.equal(tasks().length,0);
  click('all');assert.equal(tasks().length,2);

@@ -78,7 +78,10 @@
     return Number(ai)-Number(bi) || (af > bf) - (af < bf);
   }
   function categoryColumns(items,mode) {
-    if (mode!=='effort') return [...urgency];
+    if (mode!=='effort') {
+      const hasUndated = items.some(card => card.urgency === 'Sin fecha');
+      return urgency.filter(column => column !== 'Sin fecha' || hasUndated);
+    }
     return items.some(card=>card.effort===invalidEffort) ? [...efforts,invalidEffort] : [...efforts];
   }
   function coordinateMatrix(items, mode) {

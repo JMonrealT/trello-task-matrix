@@ -94,6 +94,26 @@ async function serve(context, sdkBody) {
     const layout = await demo.newPage();
     await layout.goto(site + '/matrix.html?demo=1');
     await layout.locator('.task').first().waitFor();
+    const code = layout.getByRole('button',{name:'Código',exact:true});
+    const codeHelp = layout.locator('#coordinate-help');
+    assert.equal(await codeHelp.isVisible(),false);
+    await code.hover();
+    await codeHelp.waitFor();
+    assert.match(await codeHelp.textContent(), /\(8\.5,120\.25\) Preparar informe/);
+    assert.equal(await code.getAttribute('aria-pressed'),'false');
+    await layout.mouse.move(0,0);
+    await codeHelp.waitFor({state:'hidden'});
+    await layout.getByRole('button',{name:'Etiquetas',exact:true}).press('Tab');
+    await codeHelp.waitFor();
+    await layout.keyboard.press('Escape');
+    await codeHelp.waitFor({state:'hidden'});
+    const settingsToggle = layout.locator('.controls #settings > summary');
+    const refresh = layout.getByRole('button',{name:'Actualizar'});
+    assert.ok(Math.abs((await settingsToggle.boundingBox()).y - (await refresh.boundingBox()).y) < 1);
+    await settingsToggle.click();
+    await layout.getByLabel('Idioma',{exact:true}).waitFor();
+    await settingsToggle.click();
+    assert.equal(await layout.getByLabel('Idioma',{exact:true}).isVisible(),false);
     const inspectCell = () => layout.locator('.cell-stack').filter({hasText:'Revisar informe'}).evaluate(stack => {
       const {x, y, width, height} = stack.getBoundingClientRect();
       const points = [...stack.querySelectorAll('.task')].map(card => {
@@ -132,6 +152,9 @@ async function serve(context, sdkBody) {
     const projects = effortCell.getByRole('group',{name:'Proyectos',exact:true});
     assert.deepEqual(await namesIn(planning), ['Ligera sin fecha','Intermedia sin fecha']);
     assert.deepEqual(await namesIn(projects), ['Pesada sin fecha']);
+    const listColor = group => group.evaluate(node => getComputedStyle(node).getPropertyValue('--list-color').trim());
+    assert.match(await listColor(planning), /^#[a-f0-9]{6}$/);
+    assert.notEqual(await listColor(planning), await listColor(projects));
     await layout.getByRole('button',{name:'Esfuerzo',exact:true}).click();
     const urgencyCell = layout.locator('.matrix-cell').filter({hasText:'Ligera vencida'});
     assert.deepEqual(await namesIn(urgencyCell), ['Ligera vencida','Ligera con fecha lejana','Ligera sin fecha']);
@@ -139,6 +162,23 @@ async function serve(context, sdkBody) {
     assert.equal(await layout.getByRole('button',{name:'Agrupar por lista'}).getAttribute('aria-pressed'),'false');
     assert.equal(await urgencyCell.locator('.list-group').count(),0);
     assert.deepEqual(await namesIn(urgencyCell), ['Ligera vencida','Ligera con fecha lejana','Ligera sin fecha']);
+    await layout.setViewportSize({width:780,height:530});
+    await layout.evaluate(() => {
+      const sample = cards[0];
+      cards = Array.from({length:56}, (_, i) => ({
+        ...sample, id:'dense'+i, name:'Tarjeta agrupada '+i, idList:'l'+(i % 7),
+      }));
+      render();
+    });
+    await layout.getByRole('button',{name:'Agrupar por lista'}).click();
+    const grouped = layout.locator('.matrix-cell').filter({has:layout.locator('.list-group')});
+    assert.equal(await grouped.locator('.list-group').count(),7);
+    assert.equal(await grouped.locator('.task:visible').count(),56);
+    assert.equal(await layout.locator('#matrix').getAttribute('data-density'),'markers');
+    assert.ok(await layout.locator('#matrix-wrap').evaluate(element=>element.scrollHeight > element.clientHeight));
+    const lastGrouped = grouped.getByRole('button',{name:'Tarjeta agrupada 55',exact:true});
+    await lastGrouped.click();
+    await layout.getByRole('heading',{name:'Tarjeta agrupada 55',exact:true}).waitFor();
     await layout.close();
 
     const counts = async selector => (await page.locator(selector).allTextContents())
@@ -186,9 +226,11 @@ async function serve(context, sdkBody) {
     await page.locator('#card-detail').waitFor({state:'hidden'});
     await page.locator('#filter-summary').click();
     await page.getByRole('button', {name: 'Todas', exact: true}).click();
-    await page.getByRole('button', {name: 'Código en título'}).click();
-    assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', {name: 'Código'}).click();
+    assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await page.locator('#axis button').allTextContents(), ['Urgencia','Esfuerzo']);
     await page.locator('#scatter-chart').waitFor();
+    assert.equal(await page.locator('.scatter-axis-x').textContent(), 'Esfuerzo (log)');
     assert.equal(await page.locator('#matrix').isVisible(), false);
     assert.equal(await page.locator('#coordinate-pages').isVisible(), false);
     const point = page.getByRole('button',{name:/Preparar entrega técnica/});
@@ -197,8 +239,10 @@ async function serve(context, sdkBody) {
       const plane = node.closest('.scatter-plane').getBoundingClientRect();
       return {x:(box.x + box.width/2 - plane.x)/plane.width, y:(plane.bottom - box.y - box.height/2)/plane.height};
     });
-    const fullScale = await ratios();
-    assert.ok(Math.abs(fullScale.x - Math.log10(401)/3) < 0.01 && Math.abs(fullScale.y - 1) < 0.01);
+    const fitScale = page.getByRole('button',{name:'Ajustar a los datos'});
+    const fullScaleX = Math.log10(401) / 3;
+    assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
+    assert.ok((await ratios()).x > fullScaleX);
     const overlap = page.getByRole('group',{name:'Tarjetas en este punto (8.5, 120.25)'});
     assert.equal(await overlap.locator('.scatter-ring').count(),1);
     assert.equal(await overlap.locator('.task').count(),2);
@@ -209,6 +253,7 @@ async function serve(context, sdkBody) {
     assert.ok(Math.hypot(firstBox.x-secondBox.x, firstBox.y-secondBox.y)>=24);
     await coincident.hover();
     await page.getByRole('heading',{name:/Revisar informe de un proyecto/}).waitFor();
+    assert.ok((await page.locator('#detail-body dd').allTextContents()).includes('120.25'));
     await coincident.click();
     assert.ok(await page.getByRole('link',{name:'Editar en Trello (pestaña nueva)'}).isVisible());
     await page.keyboard.press('Escape');
@@ -218,27 +263,31 @@ async function serve(context, sdkBody) {
     await page.locator('#scatter-review').click();
     assert.equal(await page.locator('.detail-list .detail-choice').textContent(), 'Valorar un curso');
     await page.keyboard.press('Escape');
-    const fitScale = page.getByRole('button',{name:'Ajustar a los datos'});
     await fitScale.click();
-    assert.ok((await ratios()).x > fullScale.x);
+    assert.equal(await fitScale.getAttribute('aria-pressed'), 'false');
+    const fullScale = await ratios();
+    assert.ok(Math.abs(fullScale.x - fullScaleX) < 0.01 && Math.abs(fullScale.y - 1) < 0.01);
     await fitScale.click();
+    assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
+    assert.ok((await ratios()).x > fullScaleX);
     await page.getByRole('button',{name:'Agrupar por lista'}).click();
     assert.ok(await page.locator('.scatter-key-item').count()>1);
     await page.getByRole('button',{name:'Agrupar por lista'}).click();
     await page.getByRole('button', {name: 'Urgencia'}).click();
-    assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × urgencia');
+    assert.equal(await page.locator('#subtitle').innerText(), 'Prioridad × urgencia');
     assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^Vencidas/);
     const reportRow = page.locator('.matrix-row').filter({hasText: 'Revisar informe'});
     assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
     assert.match(await reportRow.locator('.matrix-cell').first().innerText(), /Revisar informe/);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    assert.equal(await markerSize(page, /Revisar informe/), await markerSize(page, /Actualizar el calendario/));
+    assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
+    await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
+    assert.equal(await page.getByRole('button', {name: 'Urgencia'}).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', {name: 'Código'}).click();
+    assert.equal(await page.getByRole('button', {name: 'Urgencia'}).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#scatter-chart').isVisible(), false);
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
-    assert.equal(await page.locator('#subtitle').innerText(), 'Y del título × esfuerzo');
-    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^<1 h/);
-    assert.match(await reportRow.locator('.row-label').innerText(), /^8\.5/);
-    assert.match(await reportRow.locator('.matrix-cell').nth(2).innerText(), /Revisar informe/);
-    for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
-    await page.getByRole('button', {name: 'Coordenada X'}).click();
     await coincident.waitFor();
     const scatterDense = await demo.newPage();
     await scatterDense.goto(site + '/matrix.html?demo=1');
@@ -250,7 +299,8 @@ async function serve(context, sdkBody) {
       }));
       render();
     });
-    await scatterDense.getByRole('button', {name:'Código en título'}).click();
+    await scatterDense.getByRole('button', {name:'Código'}).click();
+    await scatterDense.getByRole('button', {name:'Esfuerzo'}).click();
     await scatterDense.locator('#scatter-points > *').first().waitFor();
     const totalMarks = await scatterDense.locator('#scatter-points .task').count();
     assert.equal(totalMarks,80);
@@ -258,16 +308,35 @@ async function serve(context, sdkBody) {
     await scatterDense.close();
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Esfuerzo'}).getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.getByRole('button', {name: 'Coordenada X'}).isVisible(), false);
+    assert.match(await page.locator('.matrix-head .matrix-heading').nth(1).innerText(), /^<1 h/);
 
     const mobile = await demo.newPage();
     await mobile.setViewportSize({width:390,height:650});
     await mobile.goto(site + '/matrix.html?demo=1');
     await mobile.locator('.task').first().waitFor();
+    const mobileSettings = mobile.locator('.controls #settings > summary');
+    await mobileSettings.click();
+    assert.ok(await mobile.locator('.settings-panel').evaluate(panel => {
+      const box = panel.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+    }));
+    await mobileSettings.click();
     assert.equal(await mobile.locator('#matrix-wrap').evaluate(element=>element.scrollWidth), await mobile.locator('#matrix-wrap').evaluate(element=>element.clientWidth));
     assert.equal(await mobile.locator('.task:visible').count(), 10);
     assert.equal(await mobile.locator('#matrix').getAttribute('data-density'),'markers');
     assert.ok(await markerSize(mobile, /Preparar entrega técnica/) > await markerSize(mobile, /Responder correo/));
+    const datedCard = mobile.getByRole('button',{name:/Preparar entrega técnica/});
+    const due = await datedCard.locator('.task-deadline').getAttribute('datetime');
+    const compactDate = new Intl.DateTimeFormat('es', {
+      timeZone:'Europe/Madrid', day:'numeric', month:'numeric',
+    }).format(new Date(due));
+    assert.equal(await datedCard.locator('.task-deadline').textContent(), compactDate);
+    assert.equal(await mobile.getByRole('button',{name:/Comparar presupuestos/}).locator('.task-deadline').count(), 0);
+    assert.ok(await datedCard.locator('.task-deadline').evaluate(date => {
+      const box = date.getBoundingClientRect();
+      const card = date.closest('.task').getBoundingClientRect();
+      return box.width > 0 && box.left >= card.left && box.right <= card.right && box.bottom <= card.bottom;
+    }));
     await mobile.evaluate(() => {
       const sample = cards[0];
       cards = cards.concat(Array.from({length:72}, (_, i) => ({...sample,id:'extra'+i,name:'Tarjeta ficticia '+i})));
@@ -282,7 +351,8 @@ async function serve(context, sdkBody) {
     if (process.env.MATRIX_SCREENSHOT) {
       await page.goto(site + '/matrix.html?demo=1');
       await page.locator('.task').first().waitFor();
-      await page.getByRole('button', {name: 'Código en título'}).click();
+      await page.getByRole('button', {name: 'Código'}).click();
+      await page.getByRole('button', {name: 'Esfuerzo'}).click();
       await page.locator('#scatter-points .task').first().waitFor();
       await page.screenshot({path: process.env.MATRIX_SCREENSHOT, fullPage: true});
     }
@@ -332,6 +402,7 @@ async function serve(context, sdkBody) {
 
     await live.getByText('Settings', {exact: true}).click();
     await live.getByLabel('Important', {exact: true}).fill('High impact');
+    await live.locator('#list-color-options').getByLabel('Planning', {exact: true}).fill('#338855');
     await live.getByRole('button', {name: 'Save', exact: true}).click();
     await live.getByText('Settings saved.', {exact: true}).waitFor();
     await live.locator('.row-label').filter({hasText: 'Check priority'}).waitFor({state: 'detached'});
@@ -347,6 +418,11 @@ async function serve(context, sdkBody) {
     await live.getByRole('link', {name: /Visible card/}).waitFor();
     assert.equal(await live.locator('html').getAttribute('lang'), 'es');
     assert.equal(await live.locator('.task').count(), 1);
+    await live.getByRole('button', {name:'Agrupar por lista'}).click();
+    const persistedGroup = live.locator('.list-group').filter({hasText:'Planning'});
+    assert.equal(await listColor(persistedGroup), '#338855');
+    assert.equal(await persistedGroup.locator('.task').evaluate(node => getComputedStyle(node, '::before').backgroundColor), 'rgb(51, 136, 85)');
+    await live.getByRole('button', {name:'Agrupar por lista'}).click();
     const matrixUrl = live.url();
     await live.getByRole('searchbox').fill('Visible');
     await live.getByRole('button', {name:'Esfuerzo',exact:true}).click();
