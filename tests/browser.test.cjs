@@ -92,6 +92,7 @@ async function serve(context, sdkBody) {
     assert.equal(await page.locator('.task').count(), 10);
     assert.equal(await page.locator('.matrix-head .matrix-heading').count(), 7);
     const layout = await demo.newPage();
+    await layout.setViewportSize({width:1680,height:1000});
     await layout.goto(site + '/matrix.html?demo=1');
     await layout.locator('.task').first().waitFor();
     const code = layout.getByRole('button',{name:'Código',exact:true});
@@ -108,7 +109,7 @@ async function serve(context, sdkBody) {
     await layout.keyboard.press('Escape');
     await codeHelp.waitFor({state:'hidden'});
     const settingsToggle = layout.locator('.controls #settings > summary');
-    const refresh = layout.getByRole('button',{name:'Actualizar'});
+    const refresh = layout.getByRole('button',{name:'Actualizar',exact:true});
     assert.ok(Math.abs((await settingsToggle.boundingBox()).y - (await refresh.boundingBox()).y) < 1);
     await settingsToggle.click();
     await layout.getByLabel('Idioma',{exact:true}).waitFor();
@@ -188,11 +189,13 @@ async function serve(context, sdkBody) {
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
     assert.ok(await markerSize(page, /Revisar informe/) > await markerSize(page, /Responder correo/));
-    assert.equal(await markerSize(page, /Preparar entrega técnica/),22);
+    assert.equal(await markerSize(page, /Preparar entrega técnica/),44);
+    assert.ok(await markerSize(page, /Preparar entrega técnica/) >= 5 * await markerSize(page, /Responder correo/));
     assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más esfuerzo');
     await page.getByRole('button', {name: 'Esfuerzo'}).click();
     assert.equal(await page.locator('.matrix-head .matrix-heading').count(), 5);
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
+    assert.equal(await markerSize(page, /Revisar informe/),44);
     assert.ok(await markerSize(page, /Revisar informe/) > await markerSize(page, /Preparar entrega técnica/));
     assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Comparar presupuestos/));
     assert.equal(await page.getByRole('button',{name:/Comparar presupuestos/}).getAttribute('data-marker-unclassified'),'');
@@ -201,8 +204,8 @@ async function serve(context, sdkBody) {
     await page.locator('#filter-summary').click();
     await page.getByRole('button', {name: 'Ninguna'}).click();
     assert.equal(await page.locator('.task').count(), 0);
-    await page.getByLabel('Planificación', {exact: true}).check();
-    await page.getByLabel('Proyectos', {exact: true}).check();
+    await page.getByRole('checkbox', {name:'Planificación',exact:true}).check();
+    await page.getByRole('checkbox', {name:'Proyectos',exact:true}).check();
     assert.equal(await page.locator('.task').count(), 3);
     await page.getByRole('searchbox').fill('tecnica');
     assert.equal(await page.locator('.task').count(), 1);
@@ -326,6 +329,13 @@ async function serve(context, sdkBody) {
     assert.equal(await mobile.locator('#matrix').getAttribute('data-density'),'markers');
     assert.ok(await markerSize(mobile, /Preparar entrega técnica/) > await markerSize(mobile, /Responder correo/));
     const datedCard = mobile.getByRole('button',{name:/Preparar entrega técnica/});
+    const mobileLarge = await markerSize(mobile, /Preparar entrega técnica/);
+    assert.ok(mobileLarge >= 23);
+    assert.ok(await datedCard.evaluate(card => {
+      const marker = getComputedStyle(card, '::before');
+      const {width, height} = card.getBoundingClientRect();
+      return parseFloat(marker.width) < width && parseFloat(marker.height) < height;
+    }));
     const due = await datedCard.locator('.task-deadline').getAttribute('datetime');
     const compactDate = new Intl.DateTimeFormat('es', {
       timeZone:'Europe/Madrid', day:'numeric', month:'numeric',
@@ -368,7 +378,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=workstation-pr1', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=larger-markers', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');

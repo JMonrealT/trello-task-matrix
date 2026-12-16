@@ -16,8 +16,8 @@ const initialLanguage = MatrixLocale.language(query.get('lang') || navigator.lan
 const staticText = [...document.querySelectorAll('[data-text]')].map(element => [element, element.textContent]);
 const shortEffort = ['<1 h', '1–2 h', '2–6 h', '>6 h', M.invalidEffort];
 const markerEncodings = {
-  urgency: {field: 'effort', categories: M.efforts, sizes: [6, 11, 16, 22], legend: 'Punto mayor · más esfuerzo'},
-  effort: {field: 'urgency', categories: M.urgency, sizes: [22, 18, 14, 10, 7, 5], legend: 'Punto mayor · más urgencia'},
+  urgency: {field: 'effort', categories: M.efforts, weights: [0.08, 0.32, 0.64, 1], legend: 'Punto mayor · más esfuerzo'},
+  effort: {field: 'urgency', categories: M.urgency, weights: [1, 0.77, 0.51, 0.29, 0.12, 0], legend: 'Punto mayor · más urgencia'},
 };
 
 let t, lists = [], cards = [], selection = new Set(), mode = 'urgency', loaded = false;
@@ -443,11 +443,13 @@ function cardButton(card, formatDate) {
   if (!usesScatter()) {
     const encoding = markerEncodings[mode];
     const category = card[encoding.field];
-    const size = numeric
-      ? card.coordinates && 6 + 16 * Math.log10(1 + titleEffort(card)) / 3
-      : encoding.sizes[encoding.categories.indexOf(category)];
-    button.style.setProperty('--marker-size', (size ?? 5) + 'px');
-    if (!size || (!numeric && category === 'Sin fecha')) button.setAttribute('data-marker-unclassified', '');
+    const weight = numeric
+      ? card.coordinates && Math.log10(1 + titleEffort(card)) / 3
+      : encoding.weights[encoding.categories.indexOf(category)];
+    button.style.setProperty('--marker-weight', weight ?? 0);
+    if (weight == null || (!numeric && category === 'Sin fecha')) {
+      button.setAttribute('data-marker-unclassified', '');
+    }
     const due = Date.parse(card.due);
     if (Number.isFinite(due)) {
       const deadline = node('time', 'task-deadline', compactDateFormat.format(due));
@@ -546,17 +548,21 @@ function fitMatrix() {
       : cardRowsHeight(cell.count, columns, height)))));
 
   const labelColumns = Math.max(1, Math.floor(width / 110));
-  const labelSizes = rowSizes(labelColumns, 31);
-  const labelsFit = width >= 92 && total(labelSizes) <= budget;
-  const columns = labelsFit ? labelColumns : Math.max(1, Math.floor(width / 35));
-  const cardHeight = labelsFit ? 31 : 28;
-  const sizes = labelsFit ? labelSizes : rowSizes(columns, cardHeight);
+  const labelHeight = 51;
+  const labelsFit = width >= 92 && total(rowSizes(labelColumns, labelHeight)) <= budget;
+  const markerColumns = Math.max(1, Math.floor(width / 50));
+  const markerHeight = 60;
+  const roomyMarkers = (groupByList && width >= 50) || total(rowSizes(markerColumns, markerHeight)) <= budget;
+  const columns = labelsFit ? labelColumns : roomyMarkers ? markerColumns : Math.max(1, Math.floor(width / 35));
+  const cardHeight = labelsFit ? labelHeight : roomyMarkers ? markerHeight : 38;
+  const sizes = rowSizes(columns, cardHeight);
   // Grouped rows can grow inside the scrollable matrix to keep their cards visible.
   const clustered = !groupByList && total(sizes) > budget;
   const rowHeight = Math.max(34, Math.floor(budget / lanes.length));
   const aspect = labelsFit ? 2 : 1;
 
   map.setAttribute('data-density', labelsFit ? 'titles' : 'markers');
+  map.toggleAttribute('data-compact-markers', !labelsFit && !roomyMarkers);
   lanes.forEach((lane, i) => {
     lane.element.style.setProperty('--lane-height', (clustered ? rowHeight : sizes[i]) + 'px');
   });
