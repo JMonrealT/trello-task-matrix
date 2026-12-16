@@ -139,6 +139,23 @@ async function serve(context, sdkBody) {
     assert.equal(await layout.getByRole('button',{name:'Agrupar por lista'}).getAttribute('aria-pressed'),'false');
     assert.equal(await urgencyCell.locator('.list-group').count(),0);
     assert.deepEqual(await namesIn(urgencyCell), ['Ligera vencida','Ligera con fecha lejana','Ligera sin fecha']);
+    await layout.setViewportSize({width:780,height:530});
+    await layout.evaluate(() => {
+      const sample = cards[0];
+      cards = Array.from({length:56}, (_, i) => ({
+        ...sample, id:'dense'+i, name:'Tarjeta agrupada '+i, idList:'l'+(i % 7),
+      }));
+      render();
+    });
+    await layout.getByRole('button',{name:'Agrupar por lista'}).click();
+    const grouped = layout.locator('.matrix-cell').filter({has:layout.locator('.list-group')});
+    assert.equal(await grouped.locator('.list-group').count(),7);
+    assert.equal(await grouped.locator('.task:visible').count(),56);
+    assert.equal(await layout.locator('#matrix').getAttribute('data-density'),'markers');
+    assert.ok(await layout.locator('#matrix-wrap').evaluate(element=>element.scrollHeight > element.clientHeight));
+    const lastGrouped = grouped.getByRole('button',{name:'Tarjeta agrupada 55',exact:true});
+    await lastGrouped.click();
+    await layout.getByRole('heading',{name:'Tarjeta agrupada 55',exact:true}).waitFor();
     await layout.close();
 
     const counts = async selector => (await page.locator(selector).allTextContents())

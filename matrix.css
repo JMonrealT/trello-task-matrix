@@ -62,10 +62,7 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .task-cluster{height:19px;max-width:100%;margin:auto;padding:0 4px;text-align:center;color:var(--accent)}
 .list-groups{display:flex;flex:1;flex-direction:column;gap:4px;min-height:0}
 .list-group{display:flex;flex:1 0 var(--list-height,24px);flex-direction:column;min-height:0;min-width:0;border:1px solid var(--border);border-radius:8px;background:color-mix(in srgb,var(--surface) 36%,transparent);padding:2px 3px}
-.list-group-label,.list-group-toggle{min-width:0;font-size:10px;font-weight:650;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.list-group-label{padding-inline:3px;color:var(--muted)}
-.list-group-toggle{padding:1px 3px;border:0;border-radius:4px;text-align:left;background:transparent}
-.list-group-toggle:hover{background:var(--soft)}
+.list-group-label{min-width:0;padding-inline:3px;color:var(--muted);font-size:10px;font-weight:650;line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .detail-list-title{margin:10px 0 0;font-size:12px}
 .card-detail{position:fixed;z-index:20;width:min(310px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}
 .detail-heading{display:flex;align-items:start;gap:8px;justify-content:space-between}
