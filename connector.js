@@ -8,7 +8,7 @@ window.TrelloPowerUp.initialize({
              light: new URL('matrix-dark.svg', location.href).href},
       callback: function (t) {
         return t.modal({
-          url: './matrix.html?view=log-scatter',
+          url: './matrix.html?view=workstation-pr1',
           title: MatrixLocale.translate(lang, 'Matriz de tareas'),
           fullscreen: true
         });
