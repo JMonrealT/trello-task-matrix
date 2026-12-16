@@ -83,14 +83,19 @@ for (const build of [M.matrix, M.coordinateMatrix]) {
   assert.deepEqual(build(datedOnly,'urgency').cols, datedColumns);
   assert.deepEqual(build([],'urgency').cols, datedColumns);
 }
-const nearPriority = [...datedOnly.map(card => ({...card,listIndex:0})), {...datedOnly[0], coordinates:{y:'8.49',x:'140'}, listIndex:1}];
-const urgencyPlot = scatter.projectUrgency(nearPriority, datedColumns, 650, 400, false, 56, true);
-const [firstUrgent, nextUrgent, today] = urgencyPlot.marks;
+const nearPriority = [
+  {...datedOnly[0], coordinates:{y:'8.49',x:'140'}, due:'2026-12-15T21:00:00Z', listIndex:1},
+  {...datedOnly[0], due:'2026-12-15T20:00:00Z', listIndex:2},
+  {...datedOnly[1], due:'2026-12-16T08:00:00Z', listIndex:0},
+  {...datedOnly[0], coordinates:{y:'2',x:'10'}, due:'2026-12-15T22:00:00Z', listIndex:0},
+];
+const urgencyPlot = scatter.projectUrgency(nearPriority, datedColumns, 650, 400, false, 56);
+const [firstUrgent, nextUrgent, laterUrgent, today] = urgencyPlot.marks;
 assert.equal(firstUrgent.y, 8.5/9);
 assert.equal(nextUrgent.y, 8.49/9);
-assert.ok(firstUrgent.x < nextUrgent.x && nextUrgent.x < 1/5);
+assert.ok(firstUrgent.x < nextUrgent.x && nextUrgent.x < laterUrgent.x && laterUrgent.x < 1/5);
 assert.ok(today.x > 1/5 && today.x < 2/5);
-const crowded = scatter.projectUrgency(Array(20).fill(datedOnly[0]), datedColumns, 360, 240, false, 56, false);
+const crowded = scatter.projectUrgency(Array(20).fill(datedOnly[0]), datedColumns, 360, 240, false, 56);
 assert.equal(new Set(crowded.marks.map(mark => mark.x)).size,20);
 assert.ok(crowded.marks.every(mark => mark.y === 8.5/9 && mark.scale < 1));
 const byEffort = M.coordinateMatrix(classified,'effort');

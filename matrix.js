@@ -657,7 +657,7 @@ function drawScatter() {
   const categoric = Boolean(scatter.bands.length);
   const maxDiameter = Math.min(categoric ? 52 : 44, Math.max(28, Math.min(width, height) * 0.13));
   const projection = categoric
-    ? MatrixScatter.projectUrgency(scatter.valid, scatter.bands, width, height, fitScatterToData, maxDiameter + 4, groupByList)
+    ? MatrixScatter.projectUrgency(scatter.valid, scatter.bands, width, height, fitScatterToData, maxDiameter + 4)
     : MatrixScatter.project(scatter.valid, width, height, fitScatterToData);
   const {marks, xTicks, yTicks} = projection;
   const format = new Intl.NumberFormat(settings.lang, {maximumFractionDigits: 3, useGrouping: false});
@@ -670,7 +670,9 @@ function drawScatter() {
   $('scatter-ticks').replaceChildren(
     ...xTicks.map(tick => makeTick('x', tick)), ...yTicks.map(tick => makeTick('y', tick)),
   );
-  const diameter = card => 10 + (maxDiameter - 10) * card.markerWeight;
+  const diameter = card => categoric
+    ? Math.sqrt(100 + (maxDiameter ** 2 - 100) * card.markerWeight)
+    : 10 + (maxDiameter - 10) * card.markerWeight;
   const hitSize = card => Math.max(24, diameter(card) + 4);
   const scatterCard = (card, scale = 1) => {
     const control = cardButton(card, scatter.formatDate);
@@ -737,9 +739,14 @@ function render() {
   if (numeric) {
     for (const card of items) card.coordinates = M.coordinates(card.name);
     const valid = items.filter(card => card.coordinates);
-    const metric = mode === 'effort' ? card => -Date.parse(card.due) : titleEffort;
-    const weights = relativeWeights(valid.map(metric), mode === 'effort' ? 0.18 : 0);
-    for (const card of valid) card.markerWeight = weights.get(metric(card)) ?? 0;
+    if (mode === 'urgency') {
+      const highestEffort = valid.reduce((maximum, card) => Math.max(maximum, titleEffort(card)), 0);
+      for (const card of valid) card.markerWeight = highestEffort ? titleEffort(card) / highestEffort : 0;
+    } else {
+      const urgencyValue = card => -Date.parse(card.due);
+      const weights = relativeWeights(valid.map(urgencyValue), 0.18);
+      for (const card of valid) card.markerWeight = weights.get(urgencyValue(card)) ?? 0;
+    }
   }
   const stats = $('stats');
   stats.replaceChildren();

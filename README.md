@@ -29,7 +29,7 @@ Elige **Código** para tomar la prioridad y el esfuerzo del prefijo de cada tarj
 
 Con **Esfuerzo** en el eje horizontal se muestra un gráfico de dispersión para las tarjetas filtradas con un código válido. El eje horizontal usa log₁₀(1 + esfuerzo) para conservar el cero y muestra los valores originales. El eje vertical de prioridad es lineal. La escala se ajusta por defecto al área ocupada por los puntos. Pulsa **Ajustar a los datos** para alternar entre la escala ajustada y la completa. Si varias tarjetas tienen los mismos valores exactos, aparecen como puntos individuales en un anillo alrededor de la posición compartida. Con **Agrupar por lista**, los colores y la leyenda identifican las listas manteniendo las posiciones. Las tarjetas sin código válido se pueden abrir desde **Sin código válido**.
 
-Con **Urgencia**, la prioridad del título sigue un eje vertical continuo y la fecha determina la franja horizontal. Dentro de cada franja, los puntos se separan lateralmente para que se puedan pulsar. El esfuerzo del título determina el tamaño. Puedes revisar las tarjetas sin prefijo válido desde **Sin código válido**. Al alternar entre **Etiquetas** y **Código**, se conserva el eje horizontal seleccionado.
+Con **Urgencia**, la prioridad del título sigue un eje vertical continuo y la fecha determina la franja horizontal. Dentro de cada franja, los puntos se ordenan de izquierda a derecha por fecha límite y se separan para que se puedan pulsar. El área del círculo aumenta en proporción al esfuerzo del título, por encima de un tamaño mínimo visible. Puedes revisar las tarjetas sin prefijo válido desde **Sin código válido**. Al alternar entre **Etiquetas** y **Código**, se conserva el eje horizontal seleccionado.
 
 ## Instalación privada
 

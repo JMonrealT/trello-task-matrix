@@ -72,69 +72,65 @@ const MatrixScatter = (() => {
     };
   }
 
-  function projectUrgency(cards, categories, width, height, fit, maxHit, groupByList) {
-    const points = cards.map(card => ({card, y: Number(card.coordinates.y)}));
-    const yRange = range(points, 'y', 9, fit);
-    const columns = categories.map(category => {
-      const current = points.filter(({card}) => card.urgency === category)
-        .sort((a, b) => b.y - a.y || Number(a.card.coordinates.x) - Number(b.card.coordinates.x));
-      if (!groupByList) return [current];
-      const byList = new Map();
-      for (const point of current) {
-        const list = point.card.listIndex;
-        if (!byList.has(list)) byList.set(list, []);
-        byList.get(list).push(point);
-      }
-      return [...byList.keys()].sort((a, b) => a - b).map(list => byList.get(list));
+  function placeInOrder(points, spacing, height, choosePosition) {
+    const lastByRow = new Map();
+    let previous = -0.02;
+    return points.map(({y}, index) => {
+      // Adjacent vertical bins can contain points less than one diameter apart.
+      const row = Math.floor(y * height / spacing);
+      const nearby = Math.max(lastByRow.get(row - 1) ?? -Infinity,
+        lastByRow.get(row) ?? -Infinity, lastByRow.get(row + 1) ?? -Infinity);
+      const position = choosePosition(Math.max(previous + 0.02, nearby + 1), index);
+      lastByRow.set(row, position);
+      previous = position;
+      return position;
     });
+  }
+
+  function projectUrgency(cards, categories, width, height, fit, maxHit) {
+    const points = cards.map(card => ({card, priority: Number(card.coordinates.y)}));
+    const yRange = range(points, 'priority', 9, fit);
+    const columns = categories.map(category => points
+      .filter(({card}) => card.urgency === category)
+      .map(({card, priority}) => ({
+        card, y: fraction(priority, yRange), deadline: Date.parse(card.due) || 0,
+      }))
+      .sort((a, b) => a.deadline - b.deadline || Number(a.card.coordinates.x) - Number(b.card.coordinates.x)));
     const bandWidth = width / categories.length;
+    const minPositions = (column, spacing) => placeInOrder(column, spacing, height, limit => limit);
+    const fits = spacing => columns.every(column => !column.length
+      || (minPositions(column, spacing).at(-1) + 1) * spacing <= bandWidth);
 
-    // Place vertically adjacent points in separate horizontal lanes without changing Y.
-    function pack(spacing) {
-      return columns.map(groups => {
-        let lanes = 0;
-        const placed = groups.flatMap(group => {
-          const positions = [];
-          let available = 0, groupLanes = 0;
-          const assigned = group.map(point => {
-            const y = fraction(point.y, yRange);
-            const oldest = positions[available];
-            const lane = oldest && (oldest.y - y) * height >= spacing
-              ? positions[available++].lane
-              : groupLanes++;
-            positions.push({lane, y});
-            return {card: point.card, y, lane: lanes + lane};
-          });
-          lanes += groupLanes;
-          return assigned;
-        });
-        return {placed, lanes};
-      });
-    }
-
-    const fits = (layout, spacing) => layout.every(band => band.lanes * spacing <= bandWidth);
     const upperSpacing = maxHit + 4;
     let spacing = upperSpacing;
-    let layout = pack(spacing);
-    if (!fits(layout, spacing)) {
+    if (!fits(spacing)) {
       let low = 0, high = upperSpacing;
       for (let i = 0; i < 12; i++) {
         const middle = (low + high) / 2;
-        if (fits(pack(middle), middle)) low = middle;
+        if (fits(middle)) low = middle;
         else high = middle;
       }
       spacing = low || Math.min(1, bandWidth / Math.max(1, cards.length));
-      layout = pack(spacing);
     }
 
     return {
       xTicks: [],
       yTicks: ticks(yRange, Math.max(2, Math.floor(height / 56)))
         .map(value => ({value, position: fraction(value, yRange)})),
-      marks: layout.flatMap(({placed, lanes}, column) => placed.map(({card, y, lane}) => ({
-        x: (column + (lane + 0.5) / lanes) / categories.length,
-        y, cards: [card], scale: spacing / upperSpacing,
-      }))),
+      marks: columns.flatMap((column, band) => {
+        if (!column.length) return [];
+        const first = column[0].deadline, span = column.at(-1).deadline - first;
+        const farLimits = minPositions([...column].reverse(), spacing).reverse();
+        const available = bandWidth / spacing - 1;
+        const positions = placeInOrder(column, spacing, height, (minimum, index) => {
+          const time = span ? (column[index].deadline - first) / span : (index + 0.5) / column.length;
+          return Math.max(minimum, Math.min(time * available, available - farLimits[index]));
+        });
+        return column.map(({card, y}, index) => ({
+          x: (band + (positions[index] + 0.5) * spacing / bandWidth) / categories.length,
+          y, cards: [card], scale: spacing / upperSpacing,
+        }));
+      }),
     };
   }
 

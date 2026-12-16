@@ -310,10 +310,19 @@ async function serve(context, sdkBody) {
     assert.equal(await markerSize(page, /Revisar informe/), await markerSize(page, /Actualizar el calendario/));
     assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
     assert.equal(await markerSize(page, /Preparar entrega técnica/),52);
+    const reportSize = await markerSize(page, /Revisar informe/);
+    const ratio = (reportSize ** 2 - 100) / (52 ** 2 - 100);
+    assert.ok(Math.abs(ratio - 120.25 / 400) < 0.001);
+    const firstThisWeek = page.getByRole('button',{name:/Actualizar el calendario/});
+    const laterThisWeek = page.getByRole('button',{name:/Revisar documentación/});
+    const readX = loc => loc.evaluate(marker => parseFloat(marker.style.left));
+    assert.ok(await readX(firstThisWeek) < await readX(laterThisWeek));
+
     assert.equal(await markerColorOf(point), colorHigh);
     assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más esfuerzo');
     await groupScatter.click();
     assert.ok(await page.locator('.scatter-key-item').count() > 1);
+    assert.ok(await readX(firstThisWeek) < await readX(laterThisWeek));
     assert.ok(Math.abs((await report.evaluate(node => parseFloat(node.style.bottom))) - (8.5 / 9) * 100) < 0.001);
     await groupScatter.click();
     await fitScale.click();
@@ -409,7 +418,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=saved-list-palette', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=ordered-deadlines', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
