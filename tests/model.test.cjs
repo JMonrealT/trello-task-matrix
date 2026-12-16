@@ -77,6 +77,12 @@ assert.deepEqual(byUrgency.rows,['8.5',M.invalidCoordinates]);
 assert.deepEqual(byUrgency.cols,M.urgency);
 assert.equal(byUrgency.groups.get('8.5|Vencidas').length,1);
 assert.equal(byUrgency.groups.get(M.invalidCoordinates+'|Sin fecha').length,1);
+const datedOnly = classified.slice(0, 2);
+const datedColumns = ['Vencidas','Hoy','Esta semana','Próxima semana','Más adelante'];
+for (const build of [M.matrix, M.coordinateMatrix]) {
+  assert.deepEqual(build(datedOnly,'urgency').cols, datedColumns);
+  assert.deepEqual(build([],'urgency').cols, datedColumns);
+}
 const byEffort = M.coordinateMatrix(classified,'effort');
 assert.deepEqual(byEffort.cols,[...M.efforts,M.invalidEffort]);
 assert.equal(byEffort.groups.get('8.5|'+M.efforts[1]).length,1);

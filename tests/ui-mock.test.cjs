@@ -22,7 +22,7 @@ const sdk={
 };
 const listCards = new Map([
  [listId(1),{id:'A',name:'Corregir prácticas',idList:listId(1),labels:[{name:'PRIORITARIO'},{name:'Tarea (<1h)'}]}],
- [listId(2),{id:'B',name:'Artículo',idList:listId(2),labels:[{name:'Importante'},{name:'Proyecto (2-6h)'}]}]
+ [listId(2),{id:'B',name:'Artículo',idList:listId(2),due:'2026-12-18T12:00:00Z',labels:[{name:'Importante'},{name:'Proyecto (2-6h)'}]}]
 ]);
 const fetch=async (url,options)=>{
  const [,id]=url.pathname.match(/^[/]1[/]lists[/]([^/]+)[/]cards$/);
@@ -49,6 +49,14 @@ const click=(id)=>elements[id].handlers.click();
  assert.equal(firstCellCount.length,24);
  assert.equal(firstCellCount.filter(e=>e.textContent==='1').length,2);
  assert.equal(elements.matrix.children[0].children.length,7);
+ const urgencyHeadings = () => elements.matrix.children[0].children.map(heading=>heading.textContent);
+ assert.ok(urgencyHeadings().includes('Sin fecha'));
+ elements.search.value='Artículo';elements.search.handlers.input();
+ assert.equal(tasks().length,1);
+ assert.ok(!urgencyHeadings().includes('Sin fecha'));
+ assert.equal(urgencyHeadings().length,6);
+ elements.search.value='';elements.search.handlers.input();
+ assert.ok(urgencyHeadings().includes('Sin fecha'));
  click('effort');assert.equal(elements.matrix.children[0].children.length,5);
  click('none');assert.equal(tasks().length,0);
  click('all');assert.equal(tasks().length,2);
