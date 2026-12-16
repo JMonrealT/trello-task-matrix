@@ -246,6 +246,14 @@ async function serve(context, sdkBody) {
     const fullScaleX = Math.log10(401) / 3;
     assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
     assert.ok((await ratios()).x > fullScaleX);
+    const markerColorOf = card => card.evaluate(node => getComputedStyle(node, '::before').backgroundColor);
+    const colorHigh = await markerColorOf(point);
+    const lowest = page.getByRole('button',{name:/Comparar presupuestos/});
+    assert.notEqual(await markerColorOf(lowest), colorHigh);
+    assert.equal(await markerSize(page, /Revisar informe/),44);
+    assert.ok(await markerSize(page, /Revisar informe/) > await markerSize(page, /Actualizar el calendario/));
+    assert.equal(await markerSize(page, /Comparar presupuestos/),10);
+    assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más urgencia');
     const overlap = page.getByRole('group',{name:'Tarjetas en este punto (8.5, 120.25)'});
     assert.equal(await overlap.locator('.scatter-ring').count(),1);
     assert.equal(await overlap.locator('.task').count(),2);
@@ -269,9 +277,14 @@ async function serve(context, sdkBody) {
     const scatterSettings = page.locator('#settings > summary');
     await scatterSettings.click();
     await page.locator('#list-color-options').getByLabel('Proyectos',{exact:true}).fill('#aa2266');
-    assert.equal(await point.evaluate(card => getComputedStyle(card, '::before').backgroundColor), 'rgb(170, 34, 102)');
+    assert.equal(await markerColorOf(point), colorHigh);
+    const groupScatter = page.getByRole('button',{name:'Agrupar por lista'});
+    await groupScatter.click();
+    assert.equal(await markerColorOf(point), 'rgb(170, 34, 102)');
     await scatterSettings.click();
-    assert.notEqual(await point.evaluate(card => getComputedStyle(card, '::before').backgroundColor), 'rgb(170, 34, 102)');
+    assert.notEqual(await markerColorOf(point), 'rgb(170, 34, 102)');
+    await groupScatter.click();
+    assert.equal(await markerColorOf(point), colorHigh);
     await fitScale.click();
     assert.equal(await fitScale.getAttribute('aria-pressed'), 'false');
     const fullScale = await ratios();
@@ -291,6 +304,9 @@ async function serve(context, sdkBody) {
     for (const selector of ['.cell-count', '.row-count', '.column-count']) assert.equal(await counts(selector), 10);
     assert.equal(await markerSize(page, /Revisar informe/), await markerSize(page, /Actualizar el calendario/));
     assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
+    assert.equal(await markerSize(page, /Preparar entrega técnica/),52);
+    assert.equal(await markerColorOf(point), colorHigh);
+    assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más esfuerzo');
     await page.getByRole('button', {name: 'Etiquetas', exact: true}).click();
     assert.equal(await page.getByRole('button', {name: 'Urgencia'}).getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', {name: 'Código'}).click();
@@ -384,7 +400,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=live-list-colors', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=relative-code-markers', title: 'Task matrix', fullscreen: true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');

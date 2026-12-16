@@ -72,20 +72,22 @@ const MatrixScatter = (() => {
     };
   }
 
-  function orbit(count, width, height, anchorX, anchorY) {
+  function orbit(count, width, height, anchorX, anchorY, diameter = 24) {
     // Pack each ring with enough room for separate card buttons.
-    const spacing = 27;
+    const spacing = diameter + 3;
     const rings = [];
     let remaining = count;
-    for (let radius = 19; remaining > 0; radius += spacing) {
+    for (let radius = spacing * 0.7; remaining > 0; radius += spacing) {
       const capacity = Math.floor(Math.PI / Math.asin(spacing / (2 * radius)));
       const size = Math.min(remaining, capacity);
       rings.push({radius, size});
       remaining -= size;
     }
     const largest = rings.at(-1).radius;
-    const scale = Math.max(0, Math.min(1, (Math.min(width, height) / 2 - 13) / largest));
-    const padding = largest * scale + 13;
+    const availableRadius = Math.min(width, height) / 2 - 1;
+    const footprint = largest + diameter / 2;
+    const scale = Math.max(0, Math.min(1, availableRadius / footprint));
+    const padding = footprint * scale + 1;
     const x = Math.max(padding, Math.min(width - padding, anchorX));
     const y = Math.max(padding, Math.min(height - padding, anchorY));
     const radii = rings.map(ring => ring.radius * scale);
@@ -93,7 +95,7 @@ const MatrixScatter = (() => {
       const angle = -Math.PI / 2 + slot * 2 * Math.PI / size;
       return {x: radii[i] * Math.cos(angle), y: radii[i] * Math.sin(angle)};
     }));
-    return {x, y, radii, offsets};
+    return {x, y, radii, offsets, scale};
   }
   return {project, orbit};
 })();

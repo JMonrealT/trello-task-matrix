@@ -68,6 +68,7 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .task{display:flex;align-items:center;gap:4px;color:inherit;text-decoration:none;border-inline-start:3px solid var(--list-color,var(--card-color,var(--accent)))}
 .matrix .task{--marker-diameter:calc(5px + var(--marker-weight,0) * max(0px,min(var(--marker-range,39px),100cqw - 9px)));height:max(24px,calc(var(--marker-diameter) + 2px))}
 .matrix[data-compact-markers]{--marker-range:18px}
+.matrix[data-numeric]:not([data-compact-markers]){--marker-range:47px}
 .task::before{content:"";box-sizing:border-box;flex:none;width:var(--marker-diameter,6px);height:var(--marker-diameter,6px);background:var(--list-color,var(--card-color,var(--accent)));border-radius:50%}
 .task[data-marker-unclassified]::before{background:transparent;border:1px solid var(--list-color,var(--muted))}
 .size-legend{margin-inline-start:auto}
@@ -115,7 +116,7 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .scatter-key{display:flex;flex-wrap:wrap;gap:3px 14px;max-height:54px;overflow:auto;padding:5px 0;font-size:11px;color:var(--muted)}
 .scatter-key-item{display:flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere}
 .scatter-key-item::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--list-color)}
-.scatter-plane{position:relative;flex:1;min-height:150px;margin:24px 24px 38px 45px;border-left:1px solid var(--border);border-bottom:1px solid var(--border)}
+.scatter-plane{position:relative;flex:1;min-height:150px;margin:32px 24px 38px 45px;border-left:1px solid var(--border);border-bottom:1px solid var(--border)}
 .scatter-ticks,.scatter-points{position:absolute;inset:0}
 .scatter-ticks{pointer-events:none}
 .scatter-tick{position:absolute;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
@@ -124,13 +125,12 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .scatter-tick-x>span{position:absolute;top:calc(100% + 6px);transform:translateX(-50%)}
 .scatter-tick-y>span{position:absolute;right:calc(100% + 16px);transform:translateY(-50%)}
 .scatter-axis-name{position:absolute;color:var(--muted);font-size:11px;font-weight:650}
-.scatter-axis-y{left:0;top:-20px}
+.scatter-axis-y{left:0;top:-27px}
 .scatter-axis-x{right:-19px;bottom:-23px;transform:translateY(100%)}
-.scatter-points .task{position:absolute;width:24px;height:24px;min-width:0;max-width:none;display:grid;place-items:center;padding:0;border:1px solid var(--border);border-radius:50%;margin:0}
+.scatter-points .task{position:absolute;z-index:var(--scatter-layer,0);width:var(--scatter-hit,24px);height:var(--scatter-hit,24px);min-width:0;max-width:none;display:grid;place-items:center;padding:0;border:1px solid var(--border);border-radius:50%;margin:0}
 .scatter-points>.task{transform:translate(-50%,50%)}
 .scatter-origin>.task{transform:translate(-50%,-50%)}
-.scatter-points .task::before{width:9px;height:9px}
-.scatter-points .task:hover,.scatter-points .task:focus-visible{z-index:1;border-color:var(--accent)}
+.scatter-points .task:hover,.scatter-points .task:focus-visible{z-index:101;border-color:var(--accent)}
 .scatter-origin{position:absolute;width:0;height:0}
 .scatter-origin::after{content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:var(--muted);transform:translate(-50%,-50%);pointer-events:none}
 .scatter-ring,.scatter-tether{position:absolute;pointer-events:none}

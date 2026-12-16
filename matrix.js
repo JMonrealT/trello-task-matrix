@@ -37,6 +37,18 @@ const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural)
 const usesScatter = () => numeric && mode === 'effort';
 const titleEffort = card => card.coordinates ? Number(card.coordinates.x) : Infinity;
 
+function relativeWeights(values, smallest = 0) {
+  const ranks = [...new Set(values.filter(Number.isFinite))].sort((a, b) => a - b);
+  return new Map(ranks.map((value, i) => [
+    value, ranks.length === 1 ? 1 : smallest + (1 - smallest) * i / (ranks.length - 1),
+  ]));
+}
+
+function numericPriority(value) {
+  const priority = Number(value);
+  return priority >= 7 ? 0 : priority >= 5 ? 1 : priority >= 3 ? 2 : 3;
+}
+
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -449,17 +461,20 @@ function showDetail(anchor, card, formatDate, pinned, group = null, groupName = 
 
 function cardButton(card, formatDate) {
   const button = cardControl(card, 'task');
-  const color = groupByList ? listColor(card.listId) : customListColor(card.listId);
+  const color = groupByList ? listColor(card.listId) : numeric ? undefined : customListColor(card.listId);
   if (color) button.style.setProperty('--list-color', color);
   button.setAttribute('aria-label', card.name);
   button.setAttribute('aria-controls', 'card-detail');
   button.setAttribute('aria-expanded', 'false');
-  if (!numeric) button.setAttribute('data-priority', String(M.priorities.indexOf(card.priority)));
+  const priority = numeric
+    ? card.coordinates && numericPriority(card.coordinates.y)
+    : M.priorities.indexOf(card.priority);
+  if (priority != null) button.setAttribute('data-priority', String(priority));
   if (!usesScatter()) {
     const encoding = markerEncodings[mode];
     const category = card[encoding.field];
     const weight = numeric
-      ? card.coordinates && Math.log10(1 + titleEffort(card)) / 3
+      ? card.markerWeight
       : encoding.weights[encoding.categories.indexOf(category)];
     button.style.setProperty('--marker-weight', weight ?? 0);
     if (weight == null || (!numeric && category === 'Sin fecha')) {
@@ -563,10 +578,10 @@ function fitMatrix() {
       : cardRowsHeight(cell.count, columns, height)))));
 
   const labelColumns = Math.max(1, Math.floor(width / 110));
-  const labelHeight = 51;
+  const labelHeight = numeric ? 59 : 51;
   const labelsFit = width >= 92 && total(rowSizes(labelColumns, labelHeight)) <= budget;
   const markerColumns = Math.max(1, Math.floor(width / 50));
-  const markerHeight = 60;
+  const markerHeight = numeric ? 68 : 60;
   const roomyMarkers = (groupByList && width >= 50) || total(rowSizes(markerColumns, markerHeight)) <= budget;
   const columns = labelsFit ? labelColumns : roomyMarkers ? markerColumns : Math.max(1, Math.floor(width / 35));
   const cardHeight = labelsFit ? labelHeight : roomyMarkers ? markerHeight : 38;
@@ -578,6 +593,7 @@ function fitMatrix() {
 
   map.setAttribute('data-density', labelsFit ? 'titles' : 'markers');
   map.toggleAttribute('data-compact-markers', !labelsFit && !roomyMarkers);
+  map.toggleAttribute('data-numeric', numeric);
   lanes.forEach((lane, i) => {
     lane.element.style.setProperty('--lane-height', (clustered ? rowHeight : sizes[i]) + 'px');
   });
@@ -650,16 +666,26 @@ function drawScatter() {
   $('scatter-ticks').replaceChildren(
     ...xTicks.map(tick => makeTick('x', tick)), ...yTicks.map(tick => makeTick('y', tick)),
   );
+  const maxDiameter = Math.min(44, Math.max(28, Math.min(width, height) * 0.13));
+  const diameter = card => 10 + (maxDiameter - 10) * card.markerWeight;
+  const hitSize = card => Math.max(24, diameter(card) + 4);
+  const scatterCard = (card, scale = 1) => {
+    const control = cardButton(card, scatter.formatDate);
+    control.style.setProperty('--marker-diameter', (diameter(card) * scale) + 'px');
+    control.style.setProperty('--scatter-hit', (hitSize(card) * scale) + 'px');
+    control.style.setProperty('--scatter-layer', String(Math.round(100 - diameter(card))));
+    return control;
+  };
   const points = marks.map(({x, y, cards}) => {
     if (cards.length === 1) {
-      const control = cardButton(cards[0], scatter.formatDate);
+      const control = scatterCard(cards[0]);
       control.style.left = (x * 100) + '%';
       control.style.bottom = (y * 100) + '%';
       return control;
     }
 
     const anchorX = x * width, anchorY = (1 - y) * height;
-    const orbit = MatrixScatter.orbit(cards.length, width, height, anchorX, anchorY);
+    const orbit = MatrixScatter.orbit(cards.length, width, height, anchorX, anchorY, Math.max(...cards.map(hitSize)));
     const point = node('div', 'scatter-origin');
     point.style.left = anchorX + 'px';
     point.style.top = anchorY + 'px';
@@ -684,7 +710,7 @@ function drawScatter() {
       point.append(ring);
     }
     cards.forEach((card, index) => {
-      const control = cardButton(card, scatter.formatDate);
+      const control = scatterCard(card, orbit.scale);
       control.style.left = (dx + orbit.offsets[index].x) + 'px';
       control.style.top = (dy + orbit.offsets[index].y) + 'px';
       point.append(control);
@@ -705,7 +731,13 @@ function render() {
   const search = M.norm($('search').value);
   const items = M.tasks(cards, lists, new Date(), settings)
     .filter(card => selection.has(card.listId) && M.norm(card.name).includes(search));
-  if (numeric) for (const card of items) card.coordinates = M.coordinates(card.name);
+  if (numeric) {
+    for (const card of items) card.coordinates = M.coordinates(card.name);
+    const valid = items.filter(card => card.coordinates);
+    const metric = usesScatter() ? card => -Date.parse(card.due) : titleEffort;
+    const weights = relativeWeights(valid.map(metric), usesScatter() ? 0.18 : 0);
+    for (const card of valid) card.markerWeight = weights.get(metric(card)) ?? 0;
+  }
   const stats = $('stats');
   stats.replaceChildren();
   const totals = [
@@ -726,7 +758,8 @@ function render() {
     stat.append(node('strong', '', String(total)), document.createTextNode(' ' + tr(label)));
     stats.append(stat);
   }
-  if (!usesScatter()) stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
+  if (numeric && !groupByList) stats.append(node('span', '', tr('Color · prioridad del código')));
+  stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
 
   closeDetail();
   const formatDate = new Intl.DateTimeFormat(settings.lang, {
