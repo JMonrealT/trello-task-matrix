@@ -2,18 +2,21 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=effort-axis">
+<link rel="stylesheet" href="./matrix.css?v=code-tooltip">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=effort-axis" defer></script>
+<script src="./locale.js?v=code-tooltip" defer></script>
 <script src="./model.js?v=hide-empty-undated" defer></script>
-<script src="./scatter.js?v=log-scatter" defer></script><script src="./matrix.js?v=effort-axis" defer></script>
+<script src="./scatter.js?v=log-scatter" defer></script><script src="./matrix.js?v=code-tooltip" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
   <div class="controls">
     <div id="classification" class="segmented" role="group" aria-label="Modo de clasificación">
       <button id="labels-mode" aria-pressed="true" type="button" data-text>Etiquetas</button>
-      <button id="coordinates-mode" aria-pressed="false" type="button" data-text>Código en título</button>
+      <div id="code-control" class="code-control">
+        <button id="coordinates-mode" aria-pressed="false" aria-describedby="coordinate-help" type="button" data-text>Código</button>
+        <p id="coordinate-help" class="coordinate-help" role="tooltip" data-text>Usa (prioridad,esfuerzo) al principio del título. La prioridad va de 0 a 9 y el esfuerzo de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe</p>
+      </div>
     </div>
     <div id="axis" class="segmented" role="group" aria-label="Eje horizontal">
       <button id="urgency" aria-pressed="true" type="button" data-text>Urgencia</button>
@@ -68,7 +71,6 @@
     </div>
   </details>
   <div id="stats" class="stats" aria-live="polite">Cargando…</div>
-  <p id="coordinate-help" class="coordinate-help" hidden data-text>Usa (prioridad,esfuerzo) al principio del título. La prioridad va de 0 a 9 y el esfuerzo de 0 a 999. Usa punto para los decimales. Ejemplo: (8.5,120.25) Preparar informe</p>
   <div id="coordinate-pages" class="coordinate-pages" hidden>
     <div id="row-page" hidden><button id="prev-row" type="button" data-text>Filas anteriores</button><span id="row-range"></span><button id="next-row" type="button" data-text>Filas siguientes</button></div>
     <div id="column-page" hidden><button id="prev-column" type="button" data-text>Columnas anteriores</button><span id="column-range"></span><button id="next-column" type="button" data-text>Columnas siguientes</button></div>

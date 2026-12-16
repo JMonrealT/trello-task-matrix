@@ -216,7 +216,6 @@ function setClassification(useCoordinates) {
   numeric = useCoordinates;
   $('labels-mode').setAttribute('aria-pressed', String(!numeric));
   $('coordinates-mode').setAttribute('aria-pressed', String(numeric));
-  $('coordinate-help').hidden = !numeric;
   pages.row = pages.column = 0;
   render();
 }
@@ -891,7 +890,22 @@ $('group-lists').addEventListener('click', () => {
   render();
 });
 $('labels-mode').addEventListener('click', () => setClassification(false));
-$('coordinates-mode').addEventListener('click', () => setClassification(true));
+const codeButton = $('coordinates-mode');
+const codeControl = $('code-control');
+codeButton.addEventListener('click', () => setClassification(true));
+codeControl.addEventListener('pointerenter', () => codeControl.removeAttribute('data-help-dismissed'));
+codeControl.addEventListener('pointerleave', () => {
+  if (document.activeElement !== codeButton) codeControl.removeAttribute('data-pointer-focus');
+});
+codeButton.addEventListener('focus', () => {
+  codeControl.removeAttribute('data-help-dismissed');
+  codeControl.setAttribute('data-help-focused', '');
+});
+codeButton.addEventListener('pointerdown', () => codeControl.setAttribute('data-pointer-focus', ''));
+codeButton.addEventListener('blur', () => {
+  codeControl.removeAttribute('data-help-focused');
+  codeControl.removeAttribute('data-pointer-focus');
+});
 for (const axis of ['row', 'column']) {
   $('prev-' + axis).addEventListener('click', () => changePage(axis, -1));
   $('next-' + axis).addEventListener('click', () => changePage(axis, 1));
@@ -924,7 +938,9 @@ $('card-detail').addEventListener('pointerenter', () => clearTimeout(hideTimer))
 $('card-detail').addEventListener('pointerleave', hideTemporaryDetail);
 $('matrix-wrap').addEventListener('scroll', positionDetail);
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && detail) {
+  if (event.key !== 'Escape') return;
+  codeControl.setAttribute('data-help-dismissed', '');
+  if (detail) {
     event.stopPropagation();
     closeDetail(detail.pinned);
   }

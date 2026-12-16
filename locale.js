@@ -9,7 +9,7 @@ const MatrixLocale = (() => {
     'Punto mayor · más urgencia': 'Larger dot · more urgent',
     'Agrupar por lista': 'Group by list',
     'Colores por lista': 'List colors',
-    'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código en título': 'Title code',
+    'Modo de clasificación': 'Classification mode', 'Etiquetas': 'Labels', 'Código': 'Code',
     'Esfuerzo (log)': 'Effort (log)',
     'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data',
     'No hay tarjetas con coordenadas válidas.': 'No cards have valid coordinates.',

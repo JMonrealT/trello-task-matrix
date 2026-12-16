@@ -23,13 +23,13 @@ La prioridad ocupa el eje vertical. Puedes alternar el eje horizontal entre urge
 - Se omiten las tarjetas archivadas, las marcadas como completadas y las listas **HECHO**, **CREDENCIALES**, **PANEL DE CONTROL** e **INFORMACIÓN**. También se excluyen **Done**, **Credentials** y **Control panel**.
 - En **Configuración** puedes elegir el idioma, asignar tus etiquetas a las categorías y añadir listas excluidas por nombre. Los ajustes se guardan en Trello para tu usuario y tablero.
 
-### Código en título
+### Código
 
-Elige **Código en título** para tomar la prioridad y el esfuerzo del prefijo de cada tarjeta. Escribe `(prioridad,esfuerzo)`, por ejemplo `(8.5,120.25) Preparar informe`. La prioridad va de **0 a 9**, con los valores mayores arriba. El esfuerzo va de **0 a 999**. Usa coma para separar ambos valores y punto para los decimales. Los ceros finales no cambian la posición.
+Elige **Código** para tomar la prioridad y el esfuerzo del prefijo de cada tarjeta. Escribe `(prioridad,esfuerzo)`, por ejemplo `(8.5,120.25) Preparar informe`. La prioridad va de **0 a 9**, con los valores mayores arriba. El esfuerzo va de **0 a 999**. Usa coma para separar ambos valores y punto para los decimales. Los ceros finales no cambian la posición.
 
 Con **Esfuerzo** en el eje horizontal se muestra un gráfico de dispersión para las tarjetas filtradas con un código válido. El eje horizontal usa log₁₀(1 + esfuerzo) para conservar el cero y muestra los valores originales. El eje vertical de prioridad es lineal. La escala se ajusta por defecto al área ocupada por los puntos. Pulsa **Ajustar a los datos** para alternar entre la escala ajustada y la completa. Si varias tarjetas tienen los mismos valores exactos, aparecen como puntos individuales en un anillo alrededor de la posición compartida. Con **Agrupar por lista**, los colores y la leyenda identifican las listas manteniendo las posiciones. Las tarjetas sin código válido se pueden abrir desde **Sin código válido**.
 
-Con **Urgencia**, la prioridad del título determina la fila, la fecha de vencimiento determina la columna y el esfuerzo del título determina el tamaño del punto. Las tarjetas sin prefijo válido aparecen en la fila **Sin código válido**. Si hay muchas filas, puedes recorrerlas por páginas. Al alternar entre **Etiquetas** y **Código en título**, se conserva el eje horizontal seleccionado.
+Con **Urgencia**, la prioridad del título determina la fila, la fecha de vencimiento determina la columna y el esfuerzo del título determina el tamaño del punto. Las tarjetas sin prefijo válido aparecen en la fila **Sin código válido**. Si hay muchas filas, puedes recorrerlas por páginas. Al alternar entre **Etiquetas** y **Código**, se conserva el eje horizontal seleccionado.
 
 ## Instalación privada
 

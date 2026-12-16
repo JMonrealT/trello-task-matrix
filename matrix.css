@@ -25,7 +25,13 @@
 @media(max-width:650px){.settings-panel{inset-inline-end:12px;width:min(440px,calc(100% - 24px))}}
 
 [hidden]{display:none!important}
-.coordinate-help{margin:0 0 12px;color:var(--muted)}
+#classification{position:relative}
+.code-control{display:flex}
+.coordinate-help{position:absolute;z-index:12;inset-block-start:calc(100% - 4px);inset-inline-start:0;width:min(24rem,calc(100vw - 24px));margin:0;padding:10px 12px;visibility:hidden;border:1px solid var(--border);border-radius:8px;background:var(--surface);box-shadow:var(--shadow);font-size:12px}
+@media(any-hover:hover){
+  .code-control:not([data-help-dismissed]):hover>.coordinate-help{visibility:visible}
+}
+.code-control[data-help-focused]:not([data-help-dismissed],[data-pointer-focus])>.coordinate-help{visibility:visible}
 .coordinate-pages,.coordinate-pages>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .coordinate-pages{margin-bottom:12px;gap:14px}
 .coordinate-pages button:disabled{opacity:.55;cursor:default}
