@@ -94,6 +94,13 @@ async function serve(context, sdkBody) {
     const layout = await demo.newPage();
     await layout.goto(site + '/matrix.html?demo=1');
     await layout.locator('.task').first().waitFor();
+    const settingsToggle = layout.locator('.controls #settings > summary');
+    const refresh = layout.getByRole('button',{name:'Actualizar'});
+    assert.ok(Math.abs((await settingsToggle.boundingBox()).y - (await refresh.boundingBox()).y) < 1);
+    await settingsToggle.click();
+    await layout.getByLabel('Idioma',{exact:true}).waitFor();
+    await settingsToggle.click();
+    assert.equal(await layout.getByLabel('Idioma',{exact:true}).isVisible(),false);
     const inspectCell = () => layout.locator('.cell-stack').filter({hasText:'Revisar informe'}).evaluate(stack => {
       const {x, y, width, height} = stack.getBoundingClientRect();
       const points = [...stack.querySelectorAll('.task')].map(card => {
@@ -286,6 +293,13 @@ async function serve(context, sdkBody) {
     await mobile.setViewportSize({width:390,height:650});
     await mobile.goto(site + '/matrix.html?demo=1');
     await mobile.locator('.task').first().waitFor();
+    const mobileSettings = mobile.locator('.controls #settings > summary');
+    await mobileSettings.click();
+    assert.ok(await mobile.locator('.settings-panel').evaluate(panel => {
+      const box = panel.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+    }));
+    await mobileSettings.click();
     assert.equal(await mobile.locator('#matrix-wrap').evaluate(element=>element.scrollWidth), await mobile.locator('#matrix-wrap').evaluate(element=>element.clientWidth));
     assert.equal(await mobile.locator('.task:visible').count(), 10);
     assert.equal(await mobile.locator('#matrix').getAttribute('data-density'),'markers');
