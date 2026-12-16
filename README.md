@@ -31,6 +31,10 @@ Con **Esfuerzo** en el eje horizontal se muestra un gráfico de dispersión para
 
 Con **Urgencia**, la prioridad del título sigue un eje vertical continuo y la fecha determina la franja horizontal. Dentro de cada franja, los puntos se ordenan de izquierda a derecha por fecha límite y se separan para que se puedan pulsar. El área del círculo aumenta en proporción al esfuerzo del título, por encima de un tamaño mínimo visible. Puedes revisar las tarjetas sin prefijo válido desde **Sin código válido**. Al alternar entre **Etiquetas** y **Código**, se conserva el eje horizontal seleccionado.
 
+## Panel de control
+
+El botón **Panel de control** abre una barra de recuentos al pie del tablero. Resume vencidas, hoy, esta semana, prioritarias y sin fecha. Reutiliza el acceso de solo lectura y las exclusiones de Matriz. Los valores se actualizan cada 90 segundos mientras la barra está visible y también se pueden actualizar manualmente. El panel calcula los recuentos en el navegador y no edita las tarjetas.
+
 ## Instalación privada
 
 1. Activa GitHub Pages desde la rama principal y la carpeta raíz. Comprueba que `index.html` se sirve por HTTPS.

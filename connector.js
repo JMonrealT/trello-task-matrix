@@ -2,15 +2,27 @@
 window.TrelloPowerUp.initialize({
   'board-buttons': function (t) {
     const lang = MatrixLocale.language(t.getContext().locale || navigator.language);
+    const icon = {dark: new URL('matrix-light.svg', location.href).href,
+                  light: new URL('matrix-dark.svg', location.href).href};
     return [{
       text: MatrixLocale.translate(lang, 'Matriz'),
-      icon: {dark: new URL('matrix-light.svg', location.href).href,
-             light: new URL('matrix-dark.svg', location.href).href},
+      icon,
       callback: function (t) {
         return t.modal({
-          url: './matrix.html?view=ordered-deadlines',
+          url: './matrix.html?view=board-counts',
           title: MatrixLocale.translate(lang, 'Matriz de tareas'),
           fullscreen: true
+        });
+      }
+    }, {
+      text: MatrixLocale.translate(lang, 'Panel de control'),
+      icon,
+      callback: function (t) {
+        return t.boardBar({
+          url: './dashboard.html?v=board-counts',
+          title: MatrixLocale.translate(lang, 'Panel de control'),
+          height: 170,
+          resizable: true,
         });
       }
     }];

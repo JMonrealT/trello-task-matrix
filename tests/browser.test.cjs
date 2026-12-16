@@ -3,10 +3,12 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const site = 'http://trello-matrix.test';
-const files = new Set(['index.html', 'matrix.html', 'matrix.css', 'locale.js', 'connector.js', 'model.js', 'scatter.js', 'matrix.js', 'trello-auth.html', 'trello-auth.js']);
+const files = new Set(['index.html', 'matrix.html', 'matrix.css', 'locale.js', 'connector.js', 'model.js', 'scatter.js', 'matrix.js', 'trello-auth.html', 'trello-auth.js', 'trello-data.js', 'dashboard.html', 'dashboard.js']);
 const listId = n => String(n).padStart(24, '0');
 const publicKey = 'a'.repeat(32);
 const apiRequests = [];
+let dashboardDue;
+let dashboardFailure = false;
 const sdk = `
   let savedSettings;
   window.TrelloPowerUp = {
@@ -69,6 +71,10 @@ async function serve(context, sdkBody) {
       };
       const card = cards[filename.split('/')[2]];
       if (!card || url.pathname !== '/1/lists/' + card.idList + '/cards') return route.abort();
+      if (url.searchParams.get('fields') === 'id,idList,labels,due,dueComplete,closed') {
+        if (dashboardFailure) return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':site}});
+        card.due = dashboardDue;
+      }
       return route.fulfill({ json:[card], headers:{'Access-Control-Allow-Origin':site} });
     }
     if (url.origin === 'https://trello.com' && url.pathname === '/c/Card0001') {
@@ -413,12 +419,14 @@ async function serve(context, sdkBody) {
     live.on('pageerror', error => errors.push(error.message));
     await live.goto(site + '/index.html');
     const result = await live.evaluate(async () => {
-      const t = {getContext: () => ({locale: 'en-US'}), modal: async options => options};
-      const [button] = window.capabilities['board-buttons'](t);
-      return {text: button.text, modal: await button.callback(t)};
+      const t = {getContext: () => ({locale: 'en-US'}), modal: async options => options, boardBar: async options => options};
+      const [button, panel] = window.capabilities['board-buttons'](t);
+      return {text: button.text, modal: await button.callback(t), panelText: panel.text, bar: await panel.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=ordered-deadlines', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=board-counts', title: 'Task matrix', fullscreen: true});
+    assert.equal(result.panelText,'Control panel');
+    assert.deepEqual(result.bar,{url:'./dashboard.html?v=board-counts',title:'Control panel',height:170,resizable:true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
@@ -506,9 +514,25 @@ async function serve(context, sdkBody) {
     assert.equal(await live.locator('#detail-title').textContent(),'Visible card');
     await cardTab.close();
     assert.deepEqual(apiRequests.slice(beforeExclusion).map(item=>item.path), [1,1].map(n=>'/1/lists/'+listId(n)+'/cards'));
+    const beforeDashboard = apiRequests.length;
+    dashboardDue = new Date(Date.now() - 3_600_000).toISOString();
+    await live.goto(site + '/dashboard.html?v=board-counts');
+    await live.getByText('Última actualización', {exact:false}).waitFor();
+    assert.deepEqual(await live.locator('#dashboard-metrics dd').allTextContents(), ['1','0','0','1','0']);
+    dashboardDue = undefined;
+    await live.getByRole('button',{name:'Actualizar',exact:true}).click();
+    await live.waitForFunction(() => document.getElementById('undated').textContent === '1');
+    assert.deepEqual(await live.locator('#dashboard-metrics dd').allTextContents(), ['0','0','0','1','1']);
+    dashboardFailure = true;
+    await live.getByRole('button',{name:'Actualizar',exact:true}).click();
+    await live.getByText('No se pudieron actualizar los recuentos.',{exact:false}).waitFor();
+    assert.equal(await live.locator('#high-priority').textContent(),'1');
+    assert.deepEqual(apiRequests.slice(beforeDashboard).map(item=>item.path), [1,1,1].map(n=>'/1/lists/'+listId(n)+'/cards'));
+    for (const request of apiRequests.slice(beforeDashboard)) {
+      assert.equal(request.fields,'id,idList,labels,due,dueComplete,closed');
+    }
     for (const request of apiRequests) {
       assert.equal(request.method, 'GET');
-      assert.equal(request.fields, 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos');
       assert.doesNotMatch(request.search, /mock-token|token=/);
       assert.match(request.authorization, /oauth_token="mock-token"/);
     }

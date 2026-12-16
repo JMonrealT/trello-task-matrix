@@ -6,11 +6,9 @@ const query = new URLSearchParams(location.search);
 const demo = query.get('demo') === '1';
 const settingsKey = 'matrixSettings';
 const demoColorsKey = 'trello-task-matrix-demo-list-colors';
-const apiKeyStorage = 'trello-task-matrix-public-api-key';
-const validKey = value => /^[a-f0-9]{32}$/i.test(value ?? '');
+const {apiKeyStorage, validKey} = MatrixTrelloData;
 const validColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
 const cardFields = 'id,name,shortLink,idList,labels,due,dueComplete,closed,pos';
-const cardPageSize = 1000;
 const categories = [...M.priorities, ...M.efforts];
 const timeZone = 'Europe/Madrid';
 const initialLanguage = MatrixLocale.language(query.get('lang') || navigator.language);
@@ -293,39 +291,6 @@ async function authorizeReading() {
   } finally {
     button.disabled = false;
   }
-}
-
-async function listCards(listId, token) {
-  if (!/^[a-f0-9]{24}$/i.test(listId) || !/^[a-z0-9._~-]+$/i.test(token)) {
-    throw new Error('Invalid Trello list or authorization');
-  }
-  const url = new URL('https://api.trello.com/1/lists/' + listId + '/cards');
-  url.search = new URLSearchParams({filter: 'open', fields: cardFields, limit: cardPageSize, sort: '-id'});
-  const result = [];
-  let page;
-  do {
-    const response = await fetch(url, {
-      method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
-      signal: AbortSignal.timeout(20000),
-      headers: {Accept: 'application/json', Authorization: 'OAuth oauth_consumer_key="' + apiKey + '", oauth_token="' + token + '"'},
-    });
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) showAccessPrompt();
-      throw new Error('Trello rejected the list request');
-    }
-    page = await response.json();
-    if (!Array.isArray(page) || page.some(card => card?.idList !== listId)) {
-      throw new Error('Unexpected cards in the list response');
-    }
-    result.push(...page);
-    if (page.length < cardPageSize) break;
-    const cursor = page.at(-1)?.id;
-    if (!/^[a-f0-9]{24}$/i.test(cursor ?? '') || cursor === url.searchParams.get('before')) {
-      throw new Error('Invalid card pagination cursor');
-    }
-    url.searchParams.set('before', cursor);
-  } while (true);
-  return result;
 }
 
 function positionDetail() {
@@ -870,10 +835,7 @@ async function load() {
       notice('Vista de demostración · datos ficticios.');
     } else {
       if (!t) {
-        try {
-          const stored = localStorage.getItem(apiKeyStorage);
-          if (validKey(stored)) apiKey = stored;
-        } catch { /* Trello access remains disabled if browser storage is unavailable. */ }
+        apiKey = MatrixTrelloData.publicKey();
         t = apiKey
           ? window.TrelloPowerUp.iframe({appKey: apiKey, appName: 'Trello Task Matrix', appAuthor: 'JMonrealT'})
           : window.TrelloPowerUp.iframe();
@@ -887,10 +849,7 @@ async function load() {
           }
         }
       }
-      boardLists = await t.lists('id', 'name');
-      if (!Array.isArray(boardLists) || boardLists.some(list => typeof list?.name !== 'string')) {
-        throw new Error('Missing Trello list metadata');
-      }
+      boardLists = await MatrixTrelloData.boardLists(t);
       active = M.activeLists(boardLists, settings.hidden);
       $('trello-access').hidden = true;
       const token = active.length ? await restApi?.getToken() : null;
@@ -899,7 +858,9 @@ async function load() {
         showAccessPrompt();
         notice('Configura el acceso de solo lectura para ver las tarjetas de las listas permitidas.');
       } else {
-        for (const list of active) boardCards.push(...await listCards(list.id, token));
+        for (const list of active) {
+          boardCards.push(...await MatrixTrelloData.listCards(list.id, apiKey, token, cardFields));
+        }
       }
     }
     const previousIds = new Set(lists.map(list => list.id));
@@ -916,7 +877,8 @@ async function load() {
     loaded = true;
     updateLists();
     render();
-  } catch {
+  } catch (error) {
+    if (!demo && (error.status === 401 || error.status === 403)) showAccessPrompt();
     cards = [];
     render();
     notice(!demo && !$('trello-access').hidden

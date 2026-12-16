@@ -38,6 +38,7 @@ const context=vm.createContext({
  location:{search:''},localStorage:{getItem:()=> 'a'.repeat(32)},fetch,AbortSignal,URL,URLSearchParams,Intl,Date,Map,Set,console
 });
 vm.runInContext(fs.readFileSync(require.resolve('../locale.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(require.resolve('../trello-data.js'),'utf8'),context);
 vm.runInContext(fs.readFileSync(require.resolve('../matrix.js'),'utf8'),context);
 const allNodes=e=>[e,...(e.children||[]).flatMap(allNodes)],tasks=()=>allNodes(elements.matrix).filter(e=>e.className==='task');
 const click=(id)=>elements[id].handlers.click();
