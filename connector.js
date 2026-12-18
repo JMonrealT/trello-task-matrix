@@ -1,10 +1,12 @@
 'use strict';
+const showDashboardButton = new URLSearchParams(location.search).get('panel') !== 'hidden';
+
 window.TrelloPowerUp.initialize({
   'board-buttons': function (t) {
     const lang = MatrixLocale.language(t.getContext().locale || navigator.language);
     const icon = {dark: new URL('matrix-light.svg', location.href).href,
                   light: new URL('matrix-dark.svg', location.href).href};
-    return [{
+    const buttons = [{
       text: MatrixLocale.translate(lang, 'Matriz'),
       icon,
       callback: function (t) {
@@ -14,7 +16,9 @@ window.TrelloPowerUp.initialize({
           fullscreen: true
         });
       }
-    }, {
+    }];
+    if (!showDashboardButton) return buttons;
+    buttons.push({
       text: MatrixLocale.translate(lang, 'Panel de control'),
       icon,
       callback: function (t) {
@@ -25,6 +29,7 @@ window.TrelloPowerUp.initialize({
           resizable: true,
         });
       }
-    }];
+    });
+    return buttons;
   }
 });
