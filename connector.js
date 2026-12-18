@@ -11,7 +11,7 @@ window.TrelloPowerUp.initialize({
       icon,
       callback: function (t) {
         return t.modal({
-          url: './matrix.html?view=board-counts',
+          url: './matrix.html?view=read-only-renewal',
           title: MatrixLocale.translate(lang, 'Matriz de tareas'),
           fullscreen: true
         });
@@ -23,7 +23,7 @@ window.TrelloPowerUp.initialize({
       icon,
       callback: function (t) {
         return t.boardBar({
-          url: './dashboard.html?v=board-counts',
+          url: './dashboard.html?v=read-only-renewal',
           title: MatrixLocale.translate(lang, 'Panel de control'),
           height: 170,
           resizable: true,

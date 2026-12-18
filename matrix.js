@@ -284,7 +284,7 @@ async function authorizeReading() {
   notice('Confirma el permiso de solo lectura en la ventana de Trello.');
   try {
     const returnUrl = new URL('./trello-auth.html', location.href).href;
-    await restApi.authorize({scope: 'read', expiration: '1day', returnUrl});
+    await restApi.authorize({scope: 'read', expiration: 'never', returnUrl});
     await load();
   } catch {
     notice('No se completó la autorización de lectura.');
@@ -878,6 +878,10 @@ async function load() {
     updateLists();
     render();
   } catch (error) {
+    if (!demo && error.status === 401) {
+      // The SDK reuses a stored token during authorization, even after Trello rejects it.
+      await restApi.clearToken().catch(() => undefined);
+    }
     if (!demo && (error.status === 401 || error.status === 403)) showAccessPrompt();
     cards = [];
     render();

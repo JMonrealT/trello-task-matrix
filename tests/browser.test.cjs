@@ -9,6 +9,7 @@ const publicKey = 'a'.repeat(32);
 const apiRequests = [];
 let dashboardDue;
 let dashboardFailure = false;
+let invalidMatrixToken = false;
 const sdk = `
   let savedSettings;
   window.TrelloPowerUp = {
@@ -23,8 +24,9 @@ const sdk = `
       },
       getRestApi: () => ({
         getToken: async () => sessionStorage.getItem('mock-authorization'),
+        clearToken: async () => sessionStorage.removeItem('mock-authorization'),
         authorize: async options => {
-          if (options.scope !== 'read' || options.expiration !== '1day') throw new Error('Unexpected authorization');
+          if (options.scope !== 'read' || options.expiration !== 'never') throw new Error('Unexpected authorization');
           if (options.returnUrl !== new URL('./trello-auth.html', location.href).href) throw new Error('Unexpected callback');
           const popup = window.open(options.returnUrl + '#token=mock-token', 'mock-authorization');
           await new Promise((resolve,reject) => {
@@ -74,6 +76,8 @@ async function serve(context, sdkBody) {
       if (url.searchParams.get('fields') === 'id,idList,labels,due,dueComplete,closed') {
         if (dashboardFailure) return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':site}});
         card.due = dashboardDue;
+      } else if (invalidMatrixToken) {
+        return route.fulfill({status:401,headers:{'Access-Control-Allow-Origin':site}});
       }
       return route.fulfill({ json:[card], headers:{'Access-Control-Allow-Origin':site} });
     }
@@ -424,9 +428,9 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t), panelText: panel.text, bar: await panel.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=board-counts', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=read-only-renewal', title: 'Task matrix', fullscreen: true});
     assert.equal(result.panelText,'Control panel');
-    assert.deepEqual(result.bar,{url:'./dashboard.html?v=board-counts',title:'Control panel',height:170,resizable:true});
+    assert.deepEqual(result.bar,{url:'./dashboard.html?v=read-only-renewal',title:'Control panel',height:170,resizable:true});
 
     await live.goto(site + '/matrix.html');
     const access = live.locator('#trello-access');
@@ -531,6 +535,14 @@ async function serve(context, sdkBody) {
     for (const request of apiRequests.slice(beforeDashboard)) {
       assert.equal(request.fields,'id,idList,labels,due,dueComplete,closed');
     }
+    invalidMatrixToken = true;
+    await live.goto(site + '/matrix.html');
+    await live.getByText('Trello rechazó el acceso de lectura. Vuelve a autorizarlo.', {exact:true}).waitFor();
+    assert.equal(await live.evaluate(() => sessionStorage.getItem('mock-authorization')), null);
+    invalidMatrixToken = false;
+    await live.locator('#trello-access summary').click();
+    await live.getByRole('button',{name:'Autorizar solo lectura',exact:true}).click();
+    await live.getByRole('link',{name:'Visible card',exact:true}).waitFor();
     for (const request of apiRequests) {
       assert.equal(request.method, 'GET');
       assert.doesNotMatch(request.search, /mock-token|token=/);

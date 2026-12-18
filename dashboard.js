@@ -75,6 +75,7 @@ async function loadCounts() {
     displayCounts(model.tasks(cards, active, lastRead, {labels: settings.labels ?? {}}));
     updateStatus();
   } catch (error) {
+    if (error?.status === 401) await rest.clearToken().catch(() => undefined);
     if (error?.status === 401 || error?.status === 403) needsAccess();
     else updateStatus('No se pudieron actualizar los recuentos.');
   } finally {
@@ -87,7 +88,7 @@ authorize.addEventListener('click', async () => {
   authorize.disabled = true;
   try {
     const returnUrl = new URL('./trello-auth.html', location.href).href;
-    await rest.authorize({scope: 'read', expiration: '1day', returnUrl});
+    await rest.authorize({scope: 'read', expiration: 'never', returnUrl});
     await loadCounts();
   } catch {
     updateStatus('No se completó la autorización de lectura.');
