@@ -268,6 +268,24 @@ async function serve(context, sdkBody) {
     assert.ok((await legend.boundingBox()).x > initial.x + 100);
     await keyHandle.press('ArrowRight');
     assert.ok((await legend.boundingBox()).x > initial.x + 130);
+    const cardsToggle = page.getByRole('button', {name:'Mostrar tarjetas'});
+    const cardLabels = page.locator('.scatter-task-label:visible');
+    assert.equal(await cardsToggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await cardLabels.count(), 0);
+    assert.equal(await page.locator('#scatter-lines').isVisible(), false);
+    await point.hover();
+    await page.getByRole('heading', {name:/Preparar entrega técnica/}).waitFor();
+    await point.click();
+    assert.ok(await page.getByRole('link', {name:'Editar en Trello (pestaña nueva)'}).isVisible());
+    await page.keyboard.press('Escape');
+    const beforeToggle = await ratios();
+    await cardsToggle.click();
+    assert.equal(await cardsToggle.getAttribute('aria-pressed'), 'true');
+    assert.equal(await cardLabels.count(), 9);
+    assert.ok(await page.locator('#scatter-lines').isVisible());
+    const compactCard = await point.locator('.scatter-task-label').boundingBox();
+    assert.ok(compactCard.width <= 124 && compactCard.height <= 32);
+    assert.deepEqual(await ratios(), beforeToggle);
     assert.match(await point.locator('.scatter-task-meta').innerText(), /Esfuerzo 400 ·/);
     const fullScaleX = Math.log10(401) / 3;
     assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
@@ -331,6 +349,12 @@ async function serve(context, sdkBody) {
     assert.equal(await page.locator('#matrix').isVisible(), false);
     assert.match(await page.locator('.scatter-band-label').first().innerText(), /^Vencidas/);
     assert.equal(await counts('.scatter-band .column-count'),9);
+    assert.equal(await cardLabels.count(), 9);
+    await cardsToggle.click();
+    assert.equal(await cardLabels.count(), 0);
+    assert.equal(await page.locator('#scatter-lines').isVisible(), false);
+    assert.equal(await page.locator('#scatter-points .task:visible').count(), 9);
+    await cardsToggle.click();
     const later = page.getByRole('button',{name:/Actualizar el calendario/});
     const report = page.getByRole('button',{name:/Revisar informe/});
     await fitScale.click();
@@ -449,7 +473,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t), panelText: panel.text, bar: await panel.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=scatter-labels-v2', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=compact-scatter-cards', title: 'Task matrix', fullscreen: true});
     assert.equal(result.panelText,'Control panel');
     assert.deepEqual(result.bar,{url:'./dashboard.html?v=read-only-renewal',title:'Control panel',height:170,resizable:true});
 

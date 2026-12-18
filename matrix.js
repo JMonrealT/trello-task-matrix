@@ -29,6 +29,7 @@ let numeric = false, groupByList = false;
 let lanes = [], detail, hideTimer;
 let scatter = null, fitScatterToData = true;
 let legendPosition, legendDrag;
+let showScatterLabels = false;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);
@@ -600,6 +601,8 @@ function renderScatter(items, formatDate) {
   $('scatter-fit').hidden = false;
   $('scatter-fit').disabled = !valid.length;
   $('scatter-fit').setAttribute('aria-pressed', String(fitScatterToData));
+  $('scatter-labels-toggle').hidden = false;
+  $('scatter-labels-toggle').disabled = !valid.length;
   const review = $('scatter-review');
   review.hidden = !invalid.length;
   review.textContent = tr('Sin código válido') + ' · ' + count(invalid.length, 'tarjeta', 'tarjetas');
@@ -730,11 +733,12 @@ function positionScatterLegend(x = legendPosition?.x, y = legendPosition?.y) {
 }
 
 function positionScatterLabels() {
+  if (!showScatterLabels) return;
   const {anchors, width, height} = scatter;
   const key = $('scatter-key');
   const legend = key.hidden ? null : {x: key.offsetLeft, y: key.offsetTop, w: key.offsetWidth, h: key.offsetHeight};
   for (const {control} of anchors) {
-    control.style.setProperty('--label-width', Math.min(174, Math.max(86, width * 0.38)) + 'px');
+    control.style.setProperty('--label-width', Math.min(124, Math.max(82, width * 0.32)) + 'px');
   }
   const metrics = anchors.map(({x, y, radius, label}) => ({
     x, y, radius, labelWidth: label.offsetWidth, labelHeight: label.offsetHeight,
@@ -809,6 +813,7 @@ function render() {
   scatter = null;
   $('scatter-chart').hidden = true;
   $('scatter-fit').hidden = true;
+  $('scatter-labels-toggle').hidden = true;
   const {rows, cols, groups} = M.matrix(items, mode);
   const map = $('matrix');
   map.hidden = false;
@@ -982,6 +987,13 @@ legendHandle.addEventListener('keydown', event => {
   event.preventDefault();
   const key = $('scatter-key');
   legendPosition = positionScatterLegend(key.offsetLeft + step[0] * 16, key.offsetTop + step[1] * 16);
+  positionScatterLabels();
+});
+$('scatter-labels-toggle').addEventListener('click', event => {
+  showScatterLabels = !showScatterLabels;
+  event.currentTarget.setAttribute('aria-pressed', String(showScatterLabels));
+  $('scatter-points').toggleAttribute('data-show-labels', showScatterLabels);
+  $('scatter-lines').hidden = !showScatterLabels;
   positionScatterLabels();
 });
 $('scatter-fit').addEventListener('click', () => {

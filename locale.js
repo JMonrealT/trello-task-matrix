@@ -17,7 +17,7 @@ const MatrixLocale = (() => {
     'No se pudieron actualizar los recuentos.': 'Could not refresh the counts.',
     'Color hexadecimal': 'Hex color',
     'Color · prioridad del código': 'Color · priority from title code',
-    'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data',
+    'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data', 'Mostrar tarjetas': 'Show cards',
     'Leyenda': 'Legend', 'Arrastra la leyenda o muévela con las flechas.': 'Drag the legend or use the arrow keys.',
     'No hay tarjetas con coordenadas válidas.': 'No cards have valid coordinates.',
     'Tarjetas en este punto': 'Cards at this point',
