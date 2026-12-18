@@ -151,8 +151,8 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .scatter-key-item{padding:2px 0;white-space:nowrap}
 .scatter-key-item span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 #scatter-points:not([data-show-labels]) .scatter-task-label{display:none}
-.scatter-task-label{position:absolute;top:50%;left:50%;transform:translate(var(--label-x),var(--label-y));width:var(--label-width);box-sizing:border-box;padding:2px 4px;border:1px solid var(--border);border-inline-start:3px solid var(--list-color,var(--card-color,var(--accent)));border-radius:5px;background:var(--surface);color:var(--text);font-size:11px;line-height:13px;cursor:pointer}
+.scatter-task-label{position:absolute;top:50%;left:50%;transform:translate(var(--label-x),var(--label-y));width:var(--label-width);box-sizing:border-box;padding:2px 4px;border:1px solid var(--border);border-inline-start:3px solid var(--list-color,var(--card-color,var(--accent)));border-radius:5px;background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--text);font-size:11px;line-height:13px;cursor:pointer}
 .scatter-task-meta{display:block;color:var(--muted);font-size:10px;font-weight:500;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.scatter-points .task:hover .scatter-task-label,.scatter-points .task:focus-visible .scatter-task-label,.scatter-points .task[aria-expanded=true] .scatter-task-label{border-color:var(--accent);background:var(--soft)}
+.scatter-points .task:hover .scatter-task-label,.scatter-points .task:focus-visible .scatter-task-label,.scatter-points .task[aria-expanded=true] .scatter-task-label{border-color:var(--accent);background:color-mix(in srgb,var(--soft) 88%,transparent)}
 .scatter-label-line{position:absolute;border-top:1px solid var(--muted);opacity:.42;transform-origin:left center}
 body:has(#scatter-chart:not([hidden])) .card-detail:has(.detail-close[hidden]){pointer-events:none}

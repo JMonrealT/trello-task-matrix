@@ -286,7 +286,15 @@ async function serve(context, sdkBody) {
     const compactCard = await point.locator('.scatter-task-label').boundingBox();
     assert.ok(compactCard.width <= 124 && compactCard.height <= 32);
     assert.deepEqual(await ratios(), beforeToggle);
-    assert.match(await point.locator('.scatter-task-meta').innerText(), /Esfuerzo 400 ·/);
+    assert.match(await point.locator('.scatter-task-meta').innerText(), /^[0-9]{1,2}\/[0-9]{1,2}$/);
+    assert.equal(await page.getByRole('button',{name:/Comparar presupuestos/})
+      .locator('.scatter-task-meta').innerText(), 'Sin fecha');
+    const labelColors = await point.locator('.scatter-task-label').evaluate(label => {
+      const style = getComputedStyle(label);
+      return [style.backgroundColor, style.opacity];
+    });
+    assert.match(labelColors[0], /\/ 0\.72\)$/);
+    assert.equal(labelColors[1], '1');
     const fullScaleX = Math.log10(401) / 3;
     assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
     assert.ok((await ratios()).x > fullScaleX);
@@ -473,7 +481,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t), panelText: panel.text, bar: await panel.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=compact-scatter-cards', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=translucent-labels', title: 'Task matrix', fullscreen: true});
     assert.equal(result.panelText,'Control panel');
     assert.deepEqual(result.bar,{url:'./dashboard.html?v=read-only-renewal',title:'Control panel',height:170,resizable:true});
 

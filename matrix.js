@@ -662,10 +662,9 @@ function drawScatter() {
     const label = node('span', 'scatter-task-label');
     const due = Date.parse(card.due);
     const deadline = Number.isFinite(due) ? compactDateFormat.format(due) : tr('Sin fecha');
-    const meta = tr('Esfuerzo') + ' ' + format.format(Number(card.coordinates.x)) + ' · ' + deadline;
-    label.append(control.querySelector('.task-name'), node('span', 'scatter-task-meta', meta));
+    label.append(control.querySelector('.task-name'), node('span', 'scatter-task-meta', deadline));
     const line = node('span', 'scatter-label-line');
-    control.setAttribute('aria-description', meta);
+    control.setAttribute('aria-description', tr('Vencimiento') + ': ' + deadline);
     control.append(label);
     scatter.anchors.push({x, y, radius: hit / 2, control, label, line});
     return control;

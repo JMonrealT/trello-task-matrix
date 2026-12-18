@@ -11,7 +11,7 @@ window.TrelloPowerUp.initialize({
       icon,
       callback: function (t) {
         return t.modal({
-          url: './matrix.html?view=compact-scatter-cards',
+          url: './matrix.html?view=translucent-labels',
           title: MatrixLocale.translate(lang, 'Matriz de tareas'),
           fullscreen: true
         });
