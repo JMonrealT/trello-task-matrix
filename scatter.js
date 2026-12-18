@@ -159,7 +159,57 @@ const MatrixScatter = (() => {
     }));
     return {x, y, radii, offsets, scale};
   }
-  return {project, projectUrgency, orbit};
+  function placeLabels(anchors, width, height, legend) {
+    const blocked = anchors.map(({x, y, radius}) => ({
+      x: x - radius, y: y - radius, w: radius * 2, h: radius * 2,
+    }));
+    if (legend) blocked.push(legend);
+
+    const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w + 3, b.x + b.w) - Math.max(a.x - 3, b.x))
+      * Math.max(0, Math.min(a.y + a.h + 3, b.y + b.h) - Math.max(a.y - 3, b.y));
+
+    return anchors.map(({x, y, radius, labelWidth: w, labelHeight: h}) => {
+      let best, bestCost = Infinity, bestCollision;
+      const consider = (left, top) => {
+        const label = {
+          x: Math.max(2, Math.min(width - w - 2, left)),
+          y: Math.max(2, Math.min(height - h - 2, top)),
+          w, h,
+        };
+        const distance = Math.hypot(
+          Math.max(label.x - x, x - label.x - w, 0),
+          Math.max(label.y - y, y - label.y - h, 0),
+        );
+        const displacement = Math.abs(distance - radius - 7);
+        if (displacement >= bestCost) return;
+        const collision = blocked.reduce((sum, obstacle) =>
+          sum + overlap(label, obstacle) * (obstacle === legend ? 10 : 2), 0);
+        const cost = displacement + (collision ? 2 * Math.hypot(width, height) + collision : 0);
+        if (cost < bestCost) {
+          best = label;
+          bestCost = cost;
+          bestCollision = collision;
+        }
+      };
+      // Keep labels near their markers, using more of the plot when a row is crowded.
+      for (const extra of [0, 15, 32, 54, 80, 110, 150, 200, 260]) {
+        const offset = radius + 7 + extra;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) {
+          consider(x + dx * (offset + w / 2) - w / 2, y + dy * (offset + h / 2) - h / 2);
+        }
+        if (bestCost < 1) break;
+      }
+      if (bestCollision) {
+        for (let top = 2; top < height; top += Math.max(14, h / 2)) {
+          for (let left = 2; left < width; left += Math.max(30, w / 3)) consider(left, top);
+        }
+      }
+      blocked.push(best);
+      return best;
+    });
+  }
+
+  return {project, projectUrgency, orbit, placeLabels};
 })();
 
 if (typeof module !== 'undefined') module.exports = MatrixScatter;

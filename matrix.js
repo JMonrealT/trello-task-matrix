@@ -28,6 +28,7 @@ let previewListColors;
 let numeric = false, groupByList = false;
 let lanes = [], detail, hideTimer;
 let scatter = null, fitScatterToData = true;
+let legendPosition, legendDrag;
 
 const tr = text => MatrixLocale.translate(settings.lang, text);
 const count = (n, singular, plural) => n + ' ' + tr(n === 1 ? singular : plural);
@@ -596,19 +597,28 @@ function renderScatter(items, formatDate) {
     return band;
   }));
   $('scatter-empty').hidden = Boolean(valid.length);
+  $('scatter-fit').hidden = false;
   $('scatter-fit').disabled = !valid.length;
   $('scatter-fit').setAttribute('aria-pressed', String(fitScatterToData));
   const review = $('scatter-review');
   review.hidden = !invalid.length;
   review.textContent = tr('Sin código válido') + ' · ' + count(invalid.length, 'tarjeta', 'tarjetas');
   const key = $('scatter-key');
-  key.hidden = !groupByList || !valid.length;
-  const entries = groupByList ? splitByList(valid).map(group => {
-    const item = node('span', 'scatter-key-item', group.name);
-    item.style.setProperty('--list-color', listColor(group.id));
+  key.hidden = !valid.length;
+  const symbols = groupByList
+    ? splitByList(valid).map(group => [group.name, listColor(group.id)])
+    : ['7–9', '5–<7', '3–<5', '0–<3'].map((range, index) => [
+      tr('Prioridad') + ' ' + range, 'var(--' + ['red', 'orange', 'yellow', 'green'][index] + ')',
+    ]);
+  $('scatter-key-items').replaceChildren(...symbols.map(([name, color]) => {
+    const item = node('li', 'scatter-key-item');
+    item.style.setProperty('--list-color', color);
+    const text = node('span', '', name);
+    text.title = name;
+    item.append(text);
     return item;
-  }) : [];
-  key.replaceChildren(...entries);
+  }));
+  $('scatter-review').parentElement.hidden = !invalid.length;
   drawScatter();
 }
 
@@ -620,9 +630,9 @@ function drawScatter() {
   scatter.height = height;
   closeDetail();
   const categoric = Boolean(scatter.bands.length);
-  const maxDiameter = Math.min(categoric ? 52 : 44, Math.max(28, Math.min(width, height) * 0.13));
+  const maxDiameter = Math.min(80, Math.max(40, Math.min(width, height) * 0.18));
   const projection = categoric
-    ? MatrixScatter.projectUrgency(scatter.valid, scatter.bands, width, height, fitScatterToData, maxDiameter + 4)
+    ? MatrixScatter.projectUrgency(scatter.valid, scatter.bands, width, height, fitScatterToData, Math.min(34, maxDiameter))
     : MatrixScatter.project(scatter.valid, width, height, fitScatterToData);
   const {marks, xTicks, yTicks} = projection;
   const format = new Intl.NumberFormat(settings.lang, {maximumFractionDigits: 3, useGrouping: false});
@@ -636,19 +646,31 @@ function drawScatter() {
     ...xTicks.map(tick => makeTick('x', tick)), ...yTicks.map(tick => makeTick('y', tick)),
   );
   const diameter = card => categoric
-    ? Math.sqrt(100 + (maxDiameter ** 2 - 100) * card.markerWeight)
-    : 10 + (maxDiameter - 10) * card.markerWeight;
+    ? Math.sqrt(18 ** 2 + (maxDiameter ** 2 - 18 ** 2) * card.markerWeight)
+    : 18 + (maxDiameter - 18) * card.markerWeight;
   const hitSize = card => Math.max(24, diameter(card) + 4);
-  const scatterCard = (card, scale = 1) => {
+  scatter.anchors = [];
+  const scatterCard = (card, x, y, scale = 1) => {
     const control = cardButton(card, scatter.formatDate);
+    const hit = hitSize(card) * scale;
     control.style.setProperty('--marker-diameter', (diameter(card) * scale) + 'px');
-    control.style.setProperty('--scatter-hit', (hitSize(card) * scale) + 'px');
+    control.style.setProperty('--scatter-hit', hit + 'px');
     control.style.setProperty('--scatter-layer', String(Math.round(100 - diameter(card))));
+    const label = node('span', 'scatter-task-label');
+    const due = Date.parse(card.due);
+    const deadline = Number.isFinite(due) ? compactDateFormat.format(due) : tr('Sin fecha');
+    const meta = tr('Esfuerzo') + ' ' + format.format(Number(card.coordinates.x)) + ' · ' + deadline;
+    label.append(control.querySelector('.task-name'), node('span', 'scatter-task-meta', meta));
+    const line = node('span', 'scatter-label-line');
+    line.setAttribute('aria-hidden', 'true');
+    control.setAttribute('aria-description', meta);
+    control.append(line, label);
+    scatter.anchors.push({x, y, radius: hit / 2, control, label});
     return control;
   };
   const points = marks.map(({x, y, cards, scale}) => {
     if (cards.length === 1) {
-      const control = scatterCard(cards[0], scale);
+      const control = scatterCard(cards[0], x * width, (1 - y) * height, Math.sqrt(scale ?? 1));
       control.style.left = (x * 100) + '%';
       control.style.bottom = (y * 100) + '%';
       return control;
@@ -680,14 +702,54 @@ function drawScatter() {
       point.append(ring);
     }
     cards.forEach((card, index) => {
-      const control = scatterCard(card, orbit.scale);
-      control.style.left = (dx + orbit.offsets[index].x) + 'px';
-      control.style.top = (dy + orbit.offsets[index].y) + 'px';
+      const offsetX = dx + orbit.offsets[index].x, offsetY = dy + orbit.offsets[index].y;
+      const control = scatterCard(card, anchorX + offsetX, anchorY + offsetY, orbit.scale);
+      control.style.left = offsetX + 'px';
+      control.style.top = offsetY + 'px';
       point.append(control);
     });
     return point;
   });
   $('scatter-points').replaceChildren(...points);
+  positionScatterLegend();
+  positionScatterLabels();
+}
+
+function positionScatterLegend(x = legendPosition?.x, y = legendPosition?.y) {
+  const key = $('scatter-key');
+  if (key.hidden) return;
+  const plane = $('scatter-plane');
+  const maxX = Math.max(0, plane.clientWidth - key.offsetWidth - 4);
+  const maxY = Math.max(0, plane.clientHeight - key.offsetHeight - 4);
+  const left = Math.min(maxX, Math.max(4, x ?? 8));
+  const top = Math.min(maxY, Math.max(4, y ?? maxY - 4));
+  key.style.left = left + 'px';
+  key.style.top = top + 'px';
+  key.style.bottom = 'auto';
+  return {x: left, y: top};
+}
+
+function positionScatterLabels() {
+  const {anchors, width, height} = scatter;
+  const key = $('scatter-key');
+  const legend = key.hidden ? null : {x: key.offsetLeft, y: key.offsetTop, w: key.offsetWidth, h: key.offsetHeight};
+  for (const {control} of anchors) {
+    control.style.setProperty('--label-width', Math.min(174, Math.max(86, width * 0.38)) + 'px');
+  }
+  const metrics = anchors.map(({x, y, radius, label}) => ({
+    x, y, radius, labelWidth: label.offsetWidth, labelHeight: label.offsetHeight,
+  }));
+  MatrixScatter.placeLabels(metrics, width, height, legend).forEach(({x, y, w, h}, index) => {
+    const anchor = anchors[index];
+    const dx = Math.max(x, Math.min(x + w, anchor.x)) - anchor.x;
+    const dy = Math.max(y, Math.min(y + h, anchor.y)) - anchor.y;
+    const style = anchor.control.style;
+    style.setProperty('--label-x', (x - anchor.x) + 'px');
+    style.setProperty('--label-y', (y - anchor.y) + 'px');
+    style.setProperty('--label-line', Math.max(0, Math.hypot(dx, dy) - anchor.radius) + 'px');
+    style.setProperty('--label-angle', Math.atan2(dy, dx) + 'rad');
+    style.setProperty('--label-start', anchor.radius + 'px');
+  });
 }
 
 function render() {
@@ -731,7 +793,6 @@ function render() {
     stat.append(node('strong', '', String(total)), document.createTextNode(' ' + tr(label)));
     stats.append(stat);
   }
-  if (numeric && !groupByList) stats.append(node('span', '', tr('Color · prioridad del código')));
   stats.append(node('span', 'size-legend', tr(markerEncodings[mode].legend)));
 
   closeDetail();
@@ -745,6 +806,7 @@ function render() {
 
   scatter = null;
   $('scatter-chart').hidden = true;
+  $('scatter-fit').hidden = true;
   const {rows, cols, groups} = M.matrix(items, mode);
   const map = $('matrix');
   map.hidden = false;
@@ -896,6 +958,30 @@ async function load() {
 
 $('urgency').addEventListener('click', () => setMode('urgency'));
 $('effort').addEventListener('click', () => setMode('effort'));
+const legendHandle = $('scatter-key-handle');
+legendHandle.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  const key = $('scatter-key');
+  legendDrag = {id: event.pointerId, x: event.clientX - key.offsetLeft, y: event.clientY - key.offsetTop};
+  legendHandle.setPointerCapture(event.pointerId);
+});
+legendHandle.addEventListener('pointermove', event => {
+  if (legendDrag?.id !== event.pointerId) return;
+  legendPosition = positionScatterLegend(event.clientX - legendDrag.x, event.clientY - legendDrag.y);
+});
+legendHandle.addEventListener('lostpointercapture', event => {
+  if (legendDrag?.id !== event.pointerId) return;
+  legendDrag = null;
+  if (scatter) positionScatterLabels();
+});
+legendHandle.addEventListener('keydown', event => {
+  const step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const key = $('scatter-key');
+  legendPosition = positionScatterLegend(key.offsetLeft + step[0] * 16, key.offsetTop + step[1] * 16);
+  positionScatterLabels();
+});
 $('scatter-fit').addEventListener('click', () => {
   fitScatterToData = !fitScatterToData;
   render();

@@ -252,6 +252,23 @@ async function serve(context, sdkBody) {
       return {x:(box.x + box.width/2 - plane.x)/plane.width, y:(plane.bottom - box.y - box.height/2)/plane.height};
     });
     const fitScale = page.getByRole('button',{name:'Ajustar a los datos'});
+    assert.ok(await page.locator('.toolbar #scatter-fit').isVisible());
+    const legend = page.locator('#scatter-plane #scatter-key');
+    const keyHandle = legend.getByRole('button', {name:'Leyenda'});
+    const initial = await legend.boundingBox();
+    const plane = await page.locator('#scatter-plane').boundingBox();
+    assert.ok(initial.x - plane.x < 14 && plane.y + plane.height - initial.y - initial.height < 14);
+    const entries = await legend.locator('li').evaluateAll(rows => rows.map(row => row.offsetTop));
+    assert.deepEqual(entries, [...new Set(entries)]);
+    const handle = await keyHandle.boundingBox();
+    await page.mouse.move(handle.x + 10, handle.y + 6);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 130, handle.y - 54, {steps: 5});
+    await page.mouse.up();
+    assert.ok((await legend.boundingBox()).x > initial.x + 100);
+    await keyHandle.press('ArrowRight');
+    assert.ok((await legend.boundingBox()).x > initial.x + 130);
+    assert.match(await point.locator('.scatter-task-meta').innerText(), /Esfuerzo 400 ·/);
     const fullScaleX = Math.log10(401) / 3;
     assert.equal(await fitScale.getAttribute('aria-pressed'), 'true');
     assert.ok((await ratios()).x > fullScaleX);
@@ -259,9 +276,9 @@ async function serve(context, sdkBody) {
     const colorHigh = await markerColorOf(point);
     const lowest = page.getByRole('button',{name:/Comparar presupuestos/});
     assert.notEqual(await markerColorOf(lowest), colorHigh);
-    assert.equal(await markerSize(page, /Revisar informe/),44);
+    assert.equal(await markerSize(page, /Revisar informe/),80);
     assert.ok(await markerSize(page, /Revisar informe/) > await markerSize(page, /Actualizar el calendario/));
-    assert.equal(await markerSize(page, /Comparar presupuestos/),10);
+    assert.equal(await markerSize(page, /Comparar presupuestos/),18);
     assert.equal(await page.locator('.size-legend').innerText(),'Punto mayor · más urgencia');
     const overlap = page.getByRole('group',{name:'Tarjetas en este punto (8.5, 120.25)'});
     assert.equal(await overlap.locator('.scatter-ring').count(),1);
@@ -274,7 +291,7 @@ async function serve(context, sdkBody) {
     await coincident.hover();
     await page.getByRole('heading',{name:/Revisar informe de un proyecto/}).waitFor();
     assert.ok((await page.locator('#detail-body dd').allTextContents()).includes('120.25'));
-    await coincident.click();
+    await coincident.locator('.scatter-task-label').click();
     assert.ok(await page.getByRole('link',{name:'Editar en Trello (pestaña nueva)'}).isVisible());
     await page.keyboard.press('Escape');
     await second.click();
@@ -291,7 +308,11 @@ async function serve(context, sdkBody) {
     await groupScatter.click();
     assert.equal(await markerColorOf(point), 'rgb(170, 34, 102)');
     await scatterSettings.click();
-    assert.notEqual(await markerColorOf(point), 'rgb(170, 34, 102)');
+    await page.waitForFunction(() => {
+      const mark = [...document.querySelectorAll('#scatter-points .task')]
+        .find(node => node.getAttribute('aria-label').includes('Preparar entrega técnica'));
+      return mark && getComputedStyle(mark, '::before').backgroundColor !== 'rgb(170, 34, 102)';
+    });
     await groupScatter.click();
     assert.equal(await markerColorOf(point), colorHigh);
     await fitScale.click();
@@ -319,9 +340,9 @@ async function serve(context, sdkBody) {
     assert.notEqual(await report.evaluate(node => node.style.left), await later.evaluate(node => node.style.left));
     assert.equal(await markerSize(page, /Revisar informe/), await markerSize(page, /Actualizar el calendario/));
     assert.ok(await markerSize(page, /Preparar entrega técnica/) > await markerSize(page, /Revisar informe/));
-    assert.equal(await markerSize(page, /Preparar entrega técnica/),52);
+    assert.equal(await markerSize(page, /Preparar entrega técnica/),80);
     const reportSize = await markerSize(page, /Revisar informe/);
-    const ratio = (reportSize ** 2 - 100) / (52 ** 2 - 100);
+    const ratio = (reportSize ** 2 - 18 ** 2) / (80 ** 2 - 18 ** 2);
     assert.ok(Math.abs(ratio - 120.25 / 400) < 0.001);
     const firstThisWeek = page.getByRole('button',{name:/Actualizar el calendario/});
     const laterThisWeek = page.getByRole('button',{name:/Revisar documentación/});
@@ -428,7 +449,7 @@ async function serve(context, sdkBody) {
       return {text: button.text, modal: await button.callback(t), panelText: panel.text, bar: await panel.callback(t)};
     });
     assert.equal(result.text, 'Matrix');
-    assert.deepEqual(result.modal, {url: './matrix.html?view=read-only-renewal', title: 'Task matrix', fullscreen: true});
+    assert.deepEqual(result.modal, {url: './matrix.html?view=scatter-labels', title: 'Task matrix', fullscreen: true});
     assert.equal(result.panelText,'Control panel');
     assert.deepEqual(result.bar,{url:'./dashboard.html?v=read-only-renewal',title:'Control panel',height:170,resizable:true});
 

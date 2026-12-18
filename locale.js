@@ -18,6 +18,7 @@ const MatrixLocale = (() => {
     'Color hexadecimal': 'Hex color',
     'Color · prioridad del código': 'Color · priority from title code',
     'Dispersión de tarjetas': 'Card scatter plot', 'Ajustar a los datos': 'Fit to data',
+    'Leyenda': 'Legend', 'Arrastra la leyenda o muévela con las flechas.': 'Drag the legend or use the arrow keys.',
     'No hay tarjetas con coordenadas válidas.': 'No cards have valid coordinates.',
     'Tarjetas en este punto': 'Cards at this point',
     'Sin código válido': 'No valid code',

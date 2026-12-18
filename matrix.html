@@ -2,13 +2,13 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=saved-list-palette">
+<link rel="stylesheet" href="./matrix.css?v=scatter-labels">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=board-counts" defer></script>
+<script src="./locale.js?v=scatter-labels" defer></script>
 <script src="./model.js?v=continuous-urgency" defer></script>
-<script src="./scatter.js?v=ordered-deadlines" defer></script>
+<script src="./scatter.js?v=scatter-labels" defer></script>
 <script src="./trello-data.js?v=board-counts" defer></script>
-<script src="./matrix.js?v=read-only-renewal" defer></script>
+<script src="./matrix.js?v=scatter-labels" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
@@ -30,6 +30,7 @@
         <div id="list-options"></div>
       </div>
     </details>
+    <button id="scatter-fit" type="button" aria-pressed="true" data-text hidden>Ajustar a los datos</button>
     <button id="group-lists" type="button" aria-pressed="false" data-text>Agrupar por lista</button>
     <label class="search"><span class="sr-only" data-text>Buscar tarjetas</span><input id="search" type="search" placeholder="Buscar tarjeta"></label>
     <button id="refresh" class="refresh" type="button" data-text>Actualizar</button>
@@ -78,16 +79,19 @@
     <div id="matrix" role="table" aria-label="Matriz de tareas"></div>
     <section id="scatter-chart" class="scatter-chart" aria-label="Dispersión de tarjetas" hidden>
       <div class="scatter-toolbar">
-        <button id="scatter-fit" type="button" aria-pressed="true" data-text>Ajustar a los datos</button>
         <button id="scatter-review" type="button" aria-expanded="false" aria-controls="card-detail" hidden></button>
       </div>
-      <div id="scatter-key" class="scatter-key" hidden></div>
       <div id="scatter-plane" class="scatter-plane">
         <span class="scatter-axis-name scatter-axis-y" aria-hidden="true" data-text>Prioridad</span>
         <span class="scatter-axis-name scatter-axis-x" aria-hidden="true" data-text>Esfuerzo (log)</span>
         <div id="scatter-bands" class="scatter-bands"></div>
         <div id="scatter-ticks" class="scatter-ticks" aria-hidden="true"></div>
         <div id="scatter-points" class="scatter-points"></div>
+        <div id="scatter-key" class="scatter-key" hidden>
+          <button id="scatter-key-handle" type="button" aria-describedby="scatter-key-help" data-text>Leyenda</button>
+          <span id="scatter-key-help" class="sr-only" data-text>Arrastra la leyenda o muévela con las flechas.</span>
+          <ul id="scatter-key-items"></ul>
+        </div>
         <p id="scatter-empty" class="scatter-empty" data-text hidden>No hay tarjetas con coordenadas válidas.</p>
       </div>
     </section>
