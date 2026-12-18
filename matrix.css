@@ -114,8 +114,8 @@ main>:not(.matrix-wrap){flex-shrink:0}
 .scatter-key-item{display:flex;align-items:center;gap:5px;max-width:100%}
 .scatter-key-item::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--list-color)}
 .scatter-plane{position:relative;isolation:isolate;flex:1;min-height:150px;margin:32px 24px 38px 45px;border:1px solid var(--border)}
-.scatter-ticks,.scatter-points{position:absolute;inset:0}
-.scatter-ticks{pointer-events:none}
+.scatter-ticks,.scatter-points,#scatter-lines{position:absolute;inset:0}
+.scatter-ticks,#scatter-lines{pointer-events:none}
 .scatter-tick{position:absolute;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
 .scatter-tick-x{top:0;bottom:0;border-left:1px dashed var(--guide)}
 .scatter-tick-y{left:0;right:0;border-top:1px dashed var(--guide)}
@@ -150,8 +150,8 @@ main>:not(.matrix-wrap){flex-shrink:0}
 #scatter-key-items{list-style:none;padding:0;margin:0;min-height:0;overflow:auto}
 .scatter-key-item{padding:2px 0;white-space:nowrap}
 .scatter-key-item span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.scatter-task-label{position:absolute;top:50%;left:50%;transform:translate(var(--label-x),var(--label-y));width:var(--label-width);box-sizing:border-box;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);line-height:14px;cursor:pointer}
+.scatter-task-label{position:absolute;top:50%;left:50%;transform:translate(var(--label-x),var(--label-y));width:var(--label-width);box-sizing:border-box;padding:4px 6px;border:1px solid var(--border);border-inline-start:3px solid var(--list-color,var(--card-color,var(--accent)));border-radius:6px;background:var(--surface);color:var(--text);line-height:14px;cursor:pointer}
 .scatter-task-label .task-name{display:-webkit-box;white-space:normal;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .scatter-task-meta{display:block;color:var(--muted);font-size:10px;font-weight:500;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .scatter-points .task:hover .scatter-task-label,.scatter-points .task:focus-visible .scatter-task-label,.scatter-points .task[aria-expanded=true] .scatter-task-label{border-color:var(--accent);background:var(--soft)}
-.scatter-label-line{position:absolute;top:50%;left:50%;width:var(--label-line);border-top:1px solid var(--muted);opacity:.65;transform:rotate(var(--label-angle)) translateX(var(--label-start));transform-origin:left center;pointer-events:none}
+.scatter-label-line{position:absolute;border-top:1px solid var(--muted);opacity:.42;transform-origin:left center}

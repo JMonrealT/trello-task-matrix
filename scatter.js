@@ -199,7 +199,7 @@ const MatrixScatter = (() => {
         }
         if (bestCost < 1) break;
       }
-      if (bestCollision) {
+      if (bestCollision || bestCost > 40) {
         for (let top = 2; top < height; top += Math.max(14, h / 2)) {
           for (let left = 2; left < width; left += Math.max(30, w / 3)) consider(left, top);
         }

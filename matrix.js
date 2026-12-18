@@ -662,10 +662,9 @@ function drawScatter() {
     const meta = tr('Esfuerzo') + ' ' + format.format(Number(card.coordinates.x)) + ' · ' + deadline;
     label.append(control.querySelector('.task-name'), node('span', 'scatter-task-meta', meta));
     const line = node('span', 'scatter-label-line');
-    line.setAttribute('aria-hidden', 'true');
     control.setAttribute('aria-description', meta);
-    control.append(line, label);
-    scatter.anchors.push({x, y, radius: hit / 2, control, label});
+    control.append(label);
+    scatter.anchors.push({x, y, radius: hit / 2, control, label, line});
     return control;
   };
   const points = marks.map(({x, y, cards, scale}) => {
@@ -710,6 +709,7 @@ function drawScatter() {
     });
     return point;
   });
+  $('scatter-lines').replaceChildren(...scatter.anchors.map(anchor => anchor.line));
   $('scatter-points').replaceChildren(...points);
   positionScatterLegend();
   positionScatterLabels();
@@ -746,9 +746,11 @@ function positionScatterLabels() {
     const style = anchor.control.style;
     style.setProperty('--label-x', (x - anchor.x) + 'px');
     style.setProperty('--label-y', (y - anchor.y) + 'px');
-    style.setProperty('--label-line', Math.max(0, Math.hypot(dx, dy) - anchor.radius) + 'px');
-    style.setProperty('--label-angle', Math.atan2(dy, dx) + 'rad');
-    style.setProperty('--label-start', anchor.radius + 'px');
+    const line = anchor.line.style;
+    line.left = anchor.x + 'px';
+    line.top = anchor.y + 'px';
+    line.width = Math.max(0, Math.hypot(dx, dy) - anchor.radius) + 'px';
+    line.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad) translateX(' + anchor.radius + 'px)';
   });
 }
 

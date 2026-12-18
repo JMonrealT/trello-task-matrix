@@ -2,13 +2,13 @@
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Matriz de tareas</title>
-<link rel="stylesheet" href="./matrix.css?v=scatter-labels">
+<link rel="stylesheet" href="./matrix.css?v=scatter-labels-v2">
 <script src="https://p.trellocdn.com/power-up.min.js" defer></script>
-<script src="./locale.js?v=scatter-labels" defer></script>
+<script src="./locale.js?v=scatter-labels-v2" defer></script>
 <script src="./model.js?v=continuous-urgency" defer></script>
-<script src="./scatter.js?v=scatter-labels" defer></script>
+<script src="./scatter.js?v=scatter-labels-v2" defer></script>
 <script src="./trello-data.js?v=board-counts" defer></script>
-<script src="./matrix.js?v=scatter-labels" defer></script>
+<script src="./matrix.js?v=scatter-labels-v2" defer></script>
 </head><body>
 <header class="toolbar">
   <div class="heading"><h1 data-text>Matriz de tareas</h1><p id="subtitle">Prioridad × urgencia</p></div>
@@ -86,6 +86,7 @@
         <span class="scatter-axis-name scatter-axis-x" aria-hidden="true" data-text>Esfuerzo (log)</span>
         <div id="scatter-bands" class="scatter-bands"></div>
         <div id="scatter-ticks" class="scatter-ticks" aria-hidden="true"></div>
+        <div id="scatter-lines" aria-hidden="true"></div>
         <div id="scatter-points" class="scatter-points"></div>
         <div id="scatter-key" class="scatter-key" hidden>
           <button id="scatter-key-handle" type="button" aria-describedby="scatter-key-help" data-text>Leyenda</button>
